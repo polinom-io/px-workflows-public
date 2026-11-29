@@ -1,4 +1,4 @@
-<!-- Polinom.io shared AI context v1.29.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v1.31.2. Managed centrally; don't edit it here. -->
 
 # Engineering standards
 
@@ -21,7 +21,7 @@
   - `engineering/tech-stacks/tech-stacks.md`, then the stack files present: before writing or reviewing code.
   - `engineering/ux-ui.md`: before designing or changing screens, flows, UI copy, accessibility or analytics events.
   - `engineering/ai-delegation.md` (private repos): before choosing a model, spawning subagents or handing work to another model or harness.
-  - `engineering/testing-guidelines.md`: before writing tests or a PR test plan.
+  - `engineering/testing-guidelines.md` (private repos): before writing tests or a PR test plan.
   - `engineering/cloud-providers/aws.md`: before AWS work.
   - `brand-internal.md`: before customer-facing text or documents.
   - `company-internal.md`: before invoices, contracts or account questions.
@@ -34,6 +34,7 @@
 - Squash-merge only. The PR title must be a valid conventional commit; branch commits are free-form.
 - One logical change per PR. If the title needs "and", split it.
 - The PR body follows the org pull request template: `## Summary`, `## Test plan` (never empty; say what was not tested), `## Checklist` with every item, and `## After merge` when someone must act manually, then `Refs #N` / `Closes #N` when an issue tracks the work. Tick a checklist item only when true and link its evidence when one exists (CI run, scan, screenshot); mark one that doesn't apply "n/a" with a reason. `gh pr create --body` skips the template: fetch it first (`gh api repos/polinom-io/.github/contents/.github/pull_request_template.md`) and copy its sections and checklist items word for word; the pr-standard check matches the exact item text. Write the body to a file and pass `--body-file` (gh api: `-F body=@<file>`); on laptops set up by px-context, a Claude Code hook runs the pr-standard checks first and blocks a non-compliant title or body. Where that hook is not installed (cloud sessions, other agents), run the same checks yourself before creating or editing the PR: `title_problems()` and `body_problems()` from px-context `scripts/hooks/check-pr-standard.py` must both return nothing. Bots (release-please, context sync, Dependabot) are exempt.
+- Build every link in a PR, issue or message from `git remote -v`, `gh` output or verified IDs, never from names seen in the chat.
 
 ## Branches
 
@@ -50,6 +51,8 @@
 - Never list secrets in `.worktreeinclude`; set up each worktree's environment the same way as the main checkout.
 - Start each session in the root folder of the repo the work belongs to (a worktree of it under `.claude/worktrees/` counts; in a monorepo, the root, not a subfolder), so that repo's AGENTS.md, `.ai/` rules and settings load. Read-only queries across repos are fine from any session; to change another repo, hand off a prompt to a session in that repo, or for a one-line mechanical change use a worktree of it after reading its AGENTS.md. Org-wide work runs from the infrastructure repo.
 - Remove a worktree when its PR merges (`git worktree remove <path>`, then `git worktree prune`); keep at most 3 per repo.
+- Clean up only what this session created: list the branches and worktrees you will delete by name first. Any other ref belongs to another session: report it and ask; never run `git branch -D` or `git worktree remove` on it.
+- Before every commit or push, check where you are (`pwd`, `git branch --show-current`) and pass explicit paths (`git -C <path>`). A session's working directory may not be the checkout you think, and `git add -A` there commits other sessions' files.
 
 ## Tracking work
 
