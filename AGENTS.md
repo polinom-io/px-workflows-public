@@ -3,10 +3,12 @@
 Public, generic reusable GitHub Actions workflows (`workflow_call`) for Polinom.io repos.
 
 ## Shared context
-Polinom.io rules are synced into `.ai/` from px-context; edit them there. If your harness has not already loaded them, read these files before any task:
-- `.ai/global.md`
-- `.ai/company-public.md`
-- `.ai/engineering/engineering.md`
+Polinom.io rules are synced into `.ai/` and edited centrally, not here. Load them lazily:
+1. `.ai/global.md`: always loaded; read it first if your harness has not.
+2. `.ai/engineering/engineering.md`: always loaded; read it first if your harness has not.
+3. `.ai/engineering/tech-stacks/tech-stacks.md`, then the stack files present in that folder: before writing or reviewing code.
+4. `.ai/engineering/ux-ui.md`: before designing or changing screens, flows, UI copy, accessibility or analytics events.
+5. `.ai/company-public.md`: before describing Polinom.io publicly.
 
 ## Architecture
 - `.github/workflows/ci-node.yml`: pnpm install, typecheck, lint, test, build, `pnpm audit`; skips drafts and, with `paths`, PRs that change nothing relevant (cost pattern for future CI on expensive runners); `ci-node-check.yml` tests those decisions.
