@@ -1,4 +1,4 @@
-<!-- Polinom.io shared AI context v1.25.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v1.28.0. Managed centrally; don't edit it here. -->
 
 # Polinom.io — public company facts
 
