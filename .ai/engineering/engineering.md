@@ -1,4 +1,4 @@
-<!-- Polinom.io shared AI context v1.28.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v1.29.0. Managed centrally; don't edit it here. -->
 
 # Engineering standards
 
@@ -20,6 +20,7 @@
   - `engineering/security-rules.md` (private repos): before touching auth, secrets, dependencies, CI permissions or personal data.
   - `engineering/tech-stacks/tech-stacks.md`, then the stack files present: before writing or reviewing code.
   - `engineering/ux-ui.md`: before designing or changing screens, flows, UI copy, accessibility or analytics events.
+  - `engineering/ai-delegation.md` (private repos): before choosing a model, spawning subagents or handing work to another model or harness.
   - `engineering/testing-guidelines.md`: before writing tests or a PR test plan.
   - `engineering/cloud-providers/aws.md`: before AWS work.
   - `brand-internal.md`: before customer-facing text or documents.
