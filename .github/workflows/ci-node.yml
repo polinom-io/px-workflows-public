@@ -1,7 +1,10 @@
 # Reusable CI for Node.js / TypeScript repos using pnpm.
 #
 # Needs in the caller repo: `.nvmrc`, a `packageManager: pnpm@x.y.z` field and
-# `pnpm-lock.yaml`. Each script input names a package.json script; set it to ""
+# `pnpm-lock.yaml`, in `root-directory` (default: `working-directory`). In a pnpm
+# workspace, set `root-directory` to the workspace root and `working-directory`
+# to the package; scripts run in the package and `pnpm audit` covers the whole
+# workspace lockfile. Each script input names a package.json script; set it to ""
 # to skip that step.
 #
 # Cost controls (the pattern for any CI on expensive runners, such as macOS):
@@ -81,6 +84,12 @@ on:
         description: Directory holding package.json, relative to the repo root
         type: string
         default: .
+      root-directory:
+        description: >-
+          Directory holding pnpm-lock.yaml, .nvmrc and the packageManager field,
+          relative to the repo root. Empty = working-directory
+        type: string
+        default: ""
       timeout-minutes:
         description: Job timeout
         type: number
@@ -123,6 +132,8 @@ jobs:
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
+    env:
+      ROOT_DIR: ${{ inputs.root-directory || inputs.working-directory }}
     outputs:
       relevant: ${{ steps.changes.outputs.relevant }}
     steps:
@@ -168,14 +179,14 @@ jobs:
       - if: ${{ steps.changes.outputs.relevant == 'true' && !inputs.test-mode }}
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          package_json_file: ${{ inputs.working-directory }}/package.json
+          package_json_file: ${{ env.ROOT_DIR }}/package.json
 
       - if: ${{ steps.changes.outputs.relevant == 'true' && !inputs.test-mode }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: ${{ inputs.working-directory }}/.nvmrc
+          node-version-file: ${{ env.ROOT_DIR }}/.nvmrc
           cache: pnpm
-          cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+          cache-dependency-path: ${{ env.ROOT_DIR }}/pnpm-lock.yaml
 
       - name: Authenticate to GitHub Packages
         if: ${{ steps.changes.outputs.relevant == 'true' && !inputs.test-mode && inputs.github-packages }}

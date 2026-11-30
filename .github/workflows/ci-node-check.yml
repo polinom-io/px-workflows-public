@@ -1,6 +1,7 @@
 # Tests ci-node.yml's cost controls in test-mode, which decides from test-draft
 # and test-changed-files and stops before installing; the assert job checks each
-# decision. Building itself is exercised by the repos that call ci-node.
+# decision. t-monorepo really installs and runs a script in a pnpm workspace
+# fixture, to test root-directory.
 name: ci-node-check
 
 on:
@@ -8,11 +9,13 @@ on:
     paths:
       - .github/workflows/ci-node.yml
       - .github/workflows/ci-node-check.yml
+      - test/fixtures/node-monorepo/**
   push:
     branches: [main]
     paths:
       - .github/workflows/ci-node.yml
       - .github/workflows/ci-node-check.yml
+      - test/fixtures/node-monorepo/**
 
 permissions:
   contents: read
@@ -66,8 +69,21 @@ jobs:
       test-mode: true
       test-changed-files: README.md
 
+  t-monorepo:
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/ci-node.yml
+    with:
+      root-directory: test/fixtures/node-monorepo
+      working-directory: test/fixtures/node-monorepo/packages/a
+      typecheck-script: ""
+      lint-script: ""
+      build-script: ""
+      audit: false
+
   assert:
-    needs: [t-draft, t-docs-only, t-code-change, t-no-paths]
+    needs: [t-draft, t-docs-only, t-code-change, t-no-paths, t-monorepo]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -79,14 +95,14 @@ jobs:
           DRAFT_RELEVANT: ${{ needs.t-draft.outputs.relevant }}
           JOBS: >-
             ${{ needs.t-docs-only.result }} ${{ needs.t-code-change.result }}
-            ${{ needs.t-no-paths.result }}
+            ${{ needs.t-no-paths.result }} ${{ needs.t-monorepo.result }}
           DOCS: ${{ needs.t-docs-only.outputs.relevant }}
           CODE: ${{ needs.t-code-change.outputs.relevant }}
           NOPATHS: ${{ needs.t-no-paths.outputs.relevant }}
         run: |
           fail=0
           check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
-          check "non-draft test jobs succeed" "$JOBS" "success success success"
+          check "non-draft test jobs succeed" "$JOBS" "success success success success"
           case "$DRAFT" in success|skipped) echo "ok   draft: not failed ($DRAFT)";; *) echo "::error::draft: got '$DRAFT'"; fail=1;; esac
           check "draft: job skipped (no decision output)" "$DRAFT_RELEVANT" ""
           check "docs-only change: no build" "$DOCS" "false"
