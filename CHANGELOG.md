@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/polinom-io/px-workflows-public/compare/v0.7.0...v0.8.0) (2026-12-01)
+
+
+### Features
+
+* **ci-node:** add root-directory input for pnpm workspaces ([#30](https://github.com/polinom-io/px-workflows-public/issues/30)) ([aa37326](https://github.com/polinom-io/px-workflows-public/commit/aa37326bef5d3df54e0659dde7883e8e76d634c5))
+
 ## [0.7.0](https://github.com/polinom-io/px-workflows-public/compare/v0.6.0...v0.7.0) (2026-11-25)
 
 
