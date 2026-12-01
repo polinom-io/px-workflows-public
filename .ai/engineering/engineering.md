@@ -1,4 +1,4 @@
-<!-- Polinom.io shared AI context v1.31.2. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v1.36.0. Managed centrally; don't edit it here. -->
 
 # Engineering standards
 
@@ -22,9 +22,10 @@
   - `engineering/ux-ui.md`: before designing or changing screens, flows, UI copy, accessibility or analytics events.
   - `engineering/ai-delegation.md` (private repos): before choosing a model, spawning subagents or handing work to another model or harness.
   - `engineering/testing-guidelines.md` (private repos): before writing tests or a PR test plan.
-  - `engineering/cloud-providers/aws.md`: before AWS work.
-  - `brand-internal.md`: before customer-facing text or documents.
-  - `company-internal.md`: before invoices, contracts or account questions.
+  - `engineering/cloud-providers/aws.md` (private repos): before AWS work.
+  - `glossary.md`: before translating or writing Spanish and English text with legal, tax or product terms.
+  - `brand-internal.md` (private repos): before customer-facing text or documents.
+  - `company-internal.md` (private repos): before invoices, contracts or account questions.
   - `company-public.md` (public repos): before describing Polinom.io publicly.
 
 ## Commits and PRs
