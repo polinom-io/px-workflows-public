@@ -1,8 +1,8 @@
 {
-  "name": "fixture-a",
+  "name": "@polinom-io/fixture-a",
   "version": "0.0.0",
-  "private": true,
   "scripts": {
-    "test": "node -e \"console.log('fixture-a test ran')\""
+    "test": "node -e \"console.log('fixture-a test ran')\"",
+    "check": "node -e \"console.log('fixture-a check ran')\""
   }
 }

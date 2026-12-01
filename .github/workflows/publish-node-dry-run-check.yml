@@ -1,0 +1,32 @@
+# Runs publish-node-dry-run.yml on the pnpm workspace fixture: install, gates,
+# check-script and `pnpm publish --dry-run`. Nothing is published.
+name: publish-node-dry-run-check
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/publish-node-dry-run.yml
+      - .github/workflows/publish-node-dry-run-check.yml
+      - test/fixtures/node-monorepo/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-node-dry-run.yml
+      - .github/workflows/publish-node-dry-run-check.yml
+      - test/fixtures/node-monorepo/**
+
+permissions:
+  contents: read
+
+jobs:
+  t-monorepo:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-node-dry-run.yml
+    with:
+      root-directory: test/fixtures/node-monorepo
+      working-directory: test/fixtures/node-monorepo/packages/a
+      typecheck-script: ""
+      build-script: ""
+      check-script: check
+      access: public

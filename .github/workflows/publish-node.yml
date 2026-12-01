@@ -2,6 +2,9 @@
 # the same install/typecheck/test/build gates as CI. Prerelease tags (vX.Y.Z-rc.N)
 # publish under the dist-tag "next", others under "latest".
 #
+# For pull requests, call publish-node-dry-run.yml with the same inputs (minus
+# tag): it runs these gates and `pnpm publish --dry-run` without `packages: write`.
+#
 # Kept apart from release-please.yml so only repos that publish grant
 # `packages: write`: a called workflow can't ask for more than its caller grants,
 # even in a job that would be skipped.
@@ -50,6 +53,14 @@ on:
         description: Script run before publishing ("" to skip)
         type: string
         default: build
+      check-script:
+        description: Script run after the build to check its output ("" to skip)
+        type: string
+        default: ""
+      access:
+        description: Package access passed to pnpm publish (restricted or public)
+        type: string
+        default: restricted
 
 permissions:
   contents: read
@@ -67,6 +78,7 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
       ROOT_DIR: ${{ inputs.root-directory || inputs.working-directory }}
+      ACCESS: ${{ inputs.access }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,6 +97,7 @@ jobs:
 
       - name: Check the tag matches the package version
         run: |
+          case "$ACCESS" in restricted|public) ;; *) echo "::error::access must be restricted or public, got '$ACCESS'."; exit 1 ;; esac
           version="$(node -p "require('./package.json').version")"
           if [ "${TAG#v}" != "$version" ]; then
             echo "::error::Tag $TAG does not match package.json version $version."
@@ -109,6 +122,11 @@ jobs:
         run: pnpm run "$SCRIPT"
         env:
           SCRIPT: ${{ inputs.build-script }}
+      - name: Check build output
+        if: inputs.check-script != ''
+        run: pnpm run "$SCRIPT"
+        env:
+          SCRIPT: ${{ inputs.check-script }}
 
       - name: Publish to GitHub Packages
         env:
@@ -117,4 +135,4 @@ jobs:
           # pnpm 12 reads credentials only from the user config, never from the repo's .npmrc.
           echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" > ~/.npmrc
           case "$TAG" in *-*) dist_tag=next ;; *) dist_tag=latest ;; esac
-          pnpm publish --no-git-checks --registry https://npm.pkg.github.com --tag "$dist_tag"
+          pnpm publish --no-git-checks --registry https://npm.pkg.github.com --tag "$dist_tag" --access "$ACCESS"
