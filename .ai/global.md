@@ -1,4 +1,4 @@
-<!-- Polinom.io shared AI context v1.36.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v1.37.0. Managed centrally; don't edit it here. -->
 
 # Polinom.io — global defaults
 
