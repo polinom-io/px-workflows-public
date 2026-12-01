@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/polinom-io/px-workflows-public/compare/v0.8.0...v0.9.0) (2026-12-01)
+
+
+### Features
+
+* **publish-node:** add dry-run workflow, check-script and access inputs ([#32](https://github.com/polinom-io/px-workflows-public/issues/32)) ([511a74c](https://github.com/polinom-io/px-workflows-public/commit/511a74c63ba49d6184ec723d419998c0a1f342fa))
+
 ## [0.8.0](https://github.com/polinom-io/px-workflows-public/compare/v0.7.0...v0.8.0) (2026-12-01)
 
 
