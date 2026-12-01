@@ -1,0 +1,118 @@
+# Reusable dry run of publish-node.yml for pull requests: the same setup and
+# gates, then `pnpm publish --dry-run`. Nothing reaches the registry.
+#
+# A separate file because publish-node.yml asks for `packages: write`, and a
+# called workflow can't ask for more than its caller grants, even in a job that
+# would be skipped; PR callers here grant only `contents: read`.
+#
+# Keep the setup and gate steps in sync with publish-node.yml.
+#
+# Caller example:
+#
+#   on:
+#     pull_request:
+#   jobs:
+#     publish-dry-run:
+#       permissions:
+#         contents: read
+#       uses: polinom-io/px-workflows-public/.github/workflows/publish-node-dry-run.yml@<sha> # vX.Y.Z
+#       with:
+#         root-directory: .
+#         working-directory: packages/web
+#         check-script: check
+name: publish-node-dry-run
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory of the package to publish, relative to the repo root
+        type: string
+        default: .
+      root-directory:
+        description: >-
+          Directory holding pnpm-lock.yaml, .nvmrc and the packageManager field,
+          relative to the repo root. Empty = working-directory (set it to the
+          workspace root in a pnpm workspace)
+        type: string
+        default: ""
+      typecheck-script:
+        description: Script run before packing ("" to skip)
+        type: string
+        default: typecheck
+      test-script:
+        description: Script run before packing ("" to skip)
+        type: string
+        default: test
+      build-script:
+        description: Script run before packing ("" to skip)
+        type: string
+        default: build
+      check-script:
+        description: Script run after the build to check its output ("" to skip)
+        type: string
+        default: ""
+      access:
+        description: Package access passed to pnpm publish (restricted or public)
+        type: string
+        default: restricted
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      ROOT_DIR: ${{ inputs.root-directory || inputs.working-directory }}
+      ACCESS: ${{ inputs.access }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ${{ env.ROOT_DIR }}/package.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ env.ROOT_DIR }}/.nvmrc
+          cache: pnpm
+          cache-dependency-path: ${{ env.ROOT_DIR }}/pnpm-lock.yaml
+
+      - name: Check access
+        run: |
+          case "$ACCESS" in restricted|public) ;; *) echo "::error::access must be restricted or public, got '$ACCESS'."; exit 1 ;; esac
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        if: inputs.typecheck-script != ''
+        run: pnpm run "$SCRIPT"
+        env:
+          SCRIPT: ${{ inputs.typecheck-script }}
+      - name: Test
+        if: inputs.test-script != ''
+        run: pnpm run "$SCRIPT"
+        env:
+          SCRIPT: ${{ inputs.test-script }}
+      - name: Build
+        if: inputs.build-script != ''
+        run: pnpm run "$SCRIPT"
+        env:
+          SCRIPT: ${{ inputs.build-script }}
+      - name: Check build output
+        if: inputs.check-script != ''
+        run: pnpm run "$SCRIPT"
+        env:
+          SCRIPT: ${{ inputs.check-script }}
+
+      - name: Publish dry run
+        run: pnpm publish --dry-run --no-git-checks --registry https://npm.pkg.github.com --access "$ACCESS"
