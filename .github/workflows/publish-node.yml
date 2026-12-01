@@ -31,6 +31,13 @@ on:
         description: Directory of the package to publish, relative to the repo root
         type: string
         default: .
+      root-directory:
+        description: >-
+          Directory holding pnpm-lock.yaml, .nvmrc and the packageManager field,
+          relative to the repo root. Empty = working-directory (set it to the
+          workspace root in a pnpm workspace)
+        type: string
+        default: ""
       typecheck-script:
         description: Script run before publishing ("" to skip)
         type: string
@@ -59,6 +66,7 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
     env:
       TAG: ${{ inputs.tag }}
+      ROOT_DIR: ${{ inputs.root-directory || inputs.working-directory }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,13 +75,13 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          package_json_file: ${{ inputs.working-directory }}/package.json
+          package_json_file: ${{ env.ROOT_DIR }}/package.json
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: ${{ inputs.working-directory }}/.nvmrc
+          node-version-file: ${{ env.ROOT_DIR }}/.nvmrc
           cache: pnpm
-          cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+          cache-dependency-path: ${{ env.ROOT_DIR }}/pnpm-lock.yaml
 
       - name: Check the tag matches the package version
         run: |
