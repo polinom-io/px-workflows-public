@@ -17,7 +17,7 @@ jobs:
 | [`ci-swift.yml`](.github/workflows/ci-swift.yml) | iOS/Xcode CI built around macOS cost: an ubuntu gate (drafts, `paths`, no schedules, optional swift format lint), then build + unit tests on PRs and build + UI tests on main on one simulator; require `<caller job> / ci` |
 | [`release-please.yml`](.github/workflows/release-please.yml) | Release PRs and tags with a GitHub App token |
 | [`publish-node.yml`](.github/workflows/publish-node.yml) | Publish a release tag to GitHub Packages after the CI gates, an optional `check-script` and with `access` |
-| [`publish-node-dry-run.yml`](.github/workflows/publish-node-dry-run.yml) | The same gates and `pnpm publish --dry-run` for pull requests, without `packages: write` |
+| [`publish-node-dry-run.yml`](.github/workflows/publish-node-dry-run.yml) | The same gates and `pnpm publish --dry-run` for pull requests, with `packages: read` only |
 | [`security.yml`](.github/workflows/security.yml) | gitleaks over the full git history (`secrets` job) and OSV-Scanner on lockfiles, failing at CVSS >= 7 (`dependencies` job) |
 | [`pr-standard.yml`](.github/workflows/pr-standard.yml) | PR title (Conventional Commit, ≤ 72 chars, all PRs) and body sections Summary, Test plan and Checklist (human and agent PRs) |
 | [`gitignore-check.yml`](.github/workflows/gitignore-check.yml) | `.gitignore` keeps the secrets block last; stack snippets in `gitignore/` have no `!` lines (`check` job) |

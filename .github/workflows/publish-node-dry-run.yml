@@ -3,7 +3,7 @@
 #
 # A separate file because publish-node.yml asks for `packages: write`, and a
 # called workflow can't ask for more than its caller grants, even in a job that
-# would be skipped; PR callers here grant only `contents: read`.
+# would be skipped; PR callers here grant `contents: read` and `packages: read`.
 #
 # Keep the setup and gate steps in sync with publish-node.yml.
 #
@@ -15,11 +15,13 @@
 #     publish-dry-run:
 #       permissions:
 #         contents: read
+#         packages: read   # required, even without github-packages
 #       uses: polinom-io/px-workflows-public/.github/workflows/publish-node-dry-run.yml@<sha> # vX.Y.Z
 #       with:
 #         root-directory: .
 #         working-directory: packages/web
 #         check-script: check
+#         github-packages: true   # only if it depends on @polinom-io packages
 name: publish-node-dry-run
 
 on:
@@ -36,6 +38,10 @@ on:
           workspace root in a pnpm workspace)
         type: string
         default: ""
+      github-packages:
+        description: Authenticate pnpm install to GitHub Packages for @polinom-io dependencies
+        type: boolean
+        default: false
       typecheck-script:
         description: Script run before packing ("" to skip)
         type: string
@@ -66,6 +72,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      packages: read   # install @polinom-io packages from GitHub Packages
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -90,6 +97,17 @@ jobs:
       - name: Check access
         run: |
           case "$ACCESS" in restricted|public) ;; *) echo "::error::access must be restricted or public, got '$ACCESS'."; exit 1 ;; esac
+
+      - name: Authenticate to GitHub Packages
+        if: inputs.github-packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # pnpm 12 reads credentials only from the user config, never from the repo's .npmrc.
+          {
+            echo "@polinom-io:registry=https://npm.pkg.github.com"
+            echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}"
+          } >> ~/.npmrc
 
       - run: pnpm install --frozen-lockfile
 
