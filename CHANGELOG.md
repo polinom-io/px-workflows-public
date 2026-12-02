@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/polinom-io/px-workflows-public/compare/v0.9.0...v0.10.0) (2026-12-02)
+
+
+### Features
+
+* **publish-node:** authenticate install to github packages ([#36](https://github.com/polinom-io/px-workflows-public/issues/36)) ([96314b5](https://github.com/polinom-io/px-workflows-public/commit/96314b53980462cc7d3d3d305dae400e95391a46))
+
 ## [0.9.0](https://github.com/polinom-io/px-workflows-public/compare/v0.8.0...v0.9.0) (2026-12-01)
 
 
