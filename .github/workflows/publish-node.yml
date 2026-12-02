@@ -3,7 +3,7 @@
 # publish under the dist-tag "next", others under "latest".
 #
 # For pull requests, call publish-node-dry-run.yml with the same inputs (minus
-# tag): it runs these gates and `pnpm publish --dry-run` without `packages: write`.
+# tag): it runs these gates and `pnpm publish --dry-run` with `packages: read` only.
 #
 # Kept apart from release-please.yml so only repos that publish grant
 # `packages: write`: a called workflow can't ask for more than its caller grants,
@@ -21,6 +21,7 @@
 #     with:
 #       tag: ${{ needs.release-please.outputs.tag_name }}
 #       build-script: ""
+#       github-packages: true   # only if it depends on @polinom-io packages
 name: publish-node
 
 on:
@@ -41,6 +42,10 @@ on:
           workspace root in a pnpm workspace)
         type: string
         default: ""
+      github-packages:
+        description: Authenticate pnpm install to GitHub Packages for @polinom-io dependencies
+        type: boolean
+        default: false
       typecheck-script:
         description: Script run before publishing ("" to skip)
         type: string
@@ -103,6 +108,17 @@ jobs:
             echo "::error::Tag $TAG does not match package.json version $version."
             exit 1
           fi
+
+      - name: Authenticate to GitHub Packages
+        if: inputs.github-packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # pnpm 12 reads credentials only from the user config, never from the repo's .npmrc.
+          {
+            echo "@polinom-io:registry=https://npm.pkg.github.com"
+            echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}"
+          } >> ~/.npmrc
 
       - run: pnpm install --frozen-lockfile
 

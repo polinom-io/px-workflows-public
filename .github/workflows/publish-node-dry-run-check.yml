@@ -22,6 +22,7 @@ jobs:
   t-monorepo:
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/publish-node-dry-run.yml
     with:
       root-directory: test/fixtures/node-monorepo
@@ -30,3 +31,17 @@ jobs:
       build-script: ""
       check-script: check
       access: public
+
+  # The fixture has no private dependencies: this checks the auth step runs and
+  # leaves install working, not that a private package resolves.
+  t-github-packages:
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/publish-node-dry-run.yml
+    with:
+      root-directory: test/fixtures/node-monorepo
+      working-directory: test/fixtures/node-monorepo/packages/a
+      typecheck-script: ""
+      build-script: ""
+      github-packages: true

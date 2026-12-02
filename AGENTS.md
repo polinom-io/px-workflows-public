@@ -15,7 +15,7 @@ Polinom.io rules are synced into `.ai/` and edited centrally, not here. Load the
 - `.github/workflows/ci-swift.yml`: iOS/Xcode CI on macOS (10x minutes): ubuntu `gate` (drafts, `paths`, schedule, swift format lint) before one macOS `build-test` job; PRs run unit tests, main runs UI tests; `ci` is the required check; `ci-swift-check.yml` tests the decisions without macOS.
 - `.github/workflows/release-please.yml`: release PR and tag with a GitHub App token; read-only GITHUB_TOKEN.
 - `.github/workflows/publish-node.yml`: publish a release tag to GitHub Packages (`packages: write`, only in repos that publish).
-- `.github/workflows/publish-node-dry-run.yml`: the same gates and `pnpm publish --dry-run` for PRs with `contents: read`; keep its steps in sync with publish-node.yml; `publish-node-dry-run-check.yml` runs it on `test/fixtures/node-monorepo`.
+- `.github/workflows/publish-node-dry-run.yml`: the same gates and `pnpm publish --dry-run` for PRs with `packages: read` only; keep its steps in sync with publish-node.yml; `publish-node-dry-run-check.yml` runs it on `test/fixtures/node-monorepo`.
 - `.github/workflows/release.yml`: releases this repo with its own `release-please.yml`; tags are `vX.Y.Z`.
 - `.github/workflows/security.yml`: gitleaks and OSV-Scanner (pinned binaries, sha256-verified); `security-check.yml` runs it on this repo.
 - `.github/workflows/pr-standard.yml`: PR title and body against the org PR structure; `pr-standard-check.yml` checks this repo's PRs and tests it with fixtures.
