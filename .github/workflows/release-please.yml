@@ -34,6 +34,10 @@ name: release-please
 on:
   workflow_call:
     inputs:
+      runner:
+        description: Runner label. ubuntu-slim (1 vCPU, no Docker, 15-minute job limit) is cheapest; override if a job needs more
+        type: string
+        default: ubuntu-slim
       app-client-id:
         description: Client ID (or App ID) of the GitHub App that release-please acts as
         type: string
@@ -61,7 +65,7 @@ permissions:
 
 jobs:
   release-please:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 10
     concurrency:
       group: release-please-${{ github.ref }}

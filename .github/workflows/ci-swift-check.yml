@@ -102,7 +102,7 @@ jobs:
   assert:
     needs: [t-draft, t-pr-docs-only, t-pr-code, t-pr-ui-opt-in, t-push-main, t-schedule]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
     steps:

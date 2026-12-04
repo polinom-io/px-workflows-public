@@ -72,7 +72,7 @@ jobs:
   assert:
     needs: [t-valid, t-no-snippets-dir, t-negation-in-snippet, t-secrets-not-last, t-missing-header, t-negation-after-secrets]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
     steps:

@@ -31,6 +31,10 @@ name: gitignore-check
 on:
   workflow_call:
     inputs:
+      runner:
+        description: Runner label. ubuntu-slim (1 vCPU, no Docker, 15-minute job limit) is cheapest; override if a job needs more
+        type: string
+        default: ubuntu-slim
       working-directory:
         description: Directory that holds .gitignore and the snippets directory
         type: string
@@ -60,7 +64,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 5
     permissions:
       contents: read

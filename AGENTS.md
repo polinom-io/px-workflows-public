@@ -27,4 +27,5 @@ Polinom.io rules are synced into `.ai/` and edited centrally, not here. Load the
 - This repo is public: no internal detail (accounts, infrastructure, internal repo names, secret names).
 - Pin every action by full commit SHA with a `# vX.Y.Z` comment.
 - Least privilege: top-level `permissions: contents: read`; each job asks only for what it needs.
+- Runners: light jobs (shell checks, aggregators, release-please, scans with pinned binaries) use `ubuntu-slim` (1 vCPU, no Docker, 15-minute limit), as a `runner` input with that default in reusable workflows; build, test and publish jobs stay on `ubuntu-latest`.
 - Secrets are declared explicitly under `workflow_call.secrets`; callers never use `secrets: inherit`.

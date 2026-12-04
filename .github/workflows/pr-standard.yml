@@ -36,6 +36,10 @@ name: pr-standard
 on:
   workflow_call:
     inputs:
+      runner:
+        description: Runner label. ubuntu-slim (1 vCPU, no Docker, 15-minute job limit) is cheapest; override if a job needs more
+        type: string
+        default: ubuntu-slim
       test-mode:
         description: For this repo's tests only. Check the test-* inputs instead of the event and report without failing
         type: boolean
@@ -62,7 +66,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 5
     permissions:
       contents: read
