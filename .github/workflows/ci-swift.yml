@@ -138,7 +138,8 @@ permissions:
 jobs:
   gate:
     if: github.event.pull_request.draft != true && !inputs.test-draft
-    runs-on: ubuntu-latest
+    # ubuntu-slim has no swift toolchain: lint runs need ubuntu-latest.
+    runs-on: ${{ (inputs.lint && !inputs.test-mode) && 'ubuntu-latest' || 'ubuntu-slim' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -281,7 +282,7 @@ jobs:
   ci:
     needs: [gate, build-test]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
     steps:
