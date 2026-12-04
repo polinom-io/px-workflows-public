@@ -1,4 +1,4 @@
-<!-- Polinom.io shared AI context v1.38.1. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v1.40.0. Managed centrally; don't edit it here. -->
 
 # Tech stacks
 
@@ -42,28 +42,28 @@ A typical web app or site is Astro + React islands + TypeScript + px-ds tokens +
 
 ## Repo roles
 
-- **Platform monorepos:** web, Flutter app and backend in one repo. Each part follows its stack file; shared code goes in a package, not copied between apps.
-- **Reference and showcase repos** (iOS reference architecture, serverless API showcase): they define the pattern other projects copy. Keep them minimal, current and fully documented; a change there is a change to the standard.
-- **Design system (px-ds):** the only source of design tokens for every platform (`web.md`, `flutter.md`).
+1. **Platform monorepos:** web, Flutter app and backend in one repo. Each part follows its stack file; shared code goes in a package, not copied between apps.
+2. **Reference and showcase repos** (iOS reference architecture, serverless API showcase): they define the pattern other projects copy. Keep them minimal, current and fully documented; a change there is a change to the standard.
+3. **Design system (px-ds):** the only source of design tokens for every platform (`web.md`, `flutter.md`).
 
 ## Analytics and personal data
 
-- Analytics load only after consent, never send personal data (names, emails, RUT, IDs that identify a person) or health data, and use pseudonymous IDs. Follow `data-and-security.md` where the repo has it; Ley 21.719 applies.
-- Health products send no analytics events that reveal a condition, treatment or symptom, not even in event names or parameters.
+1. Analytics load only after consent, never send personal data (names, emails, RUT, IDs that identify a person) or health data, and use pseudonymous IDs. Follow `data-and-security.md` where the repo has it; Ley 21.719 applies.
+2. Health products send no analytics events that reveal a condition, treatment or symptom, not even in event names or parameters.
 
 ## Telemetry (OpenTelemetry)
 
 Telemetry (how the system behaves) is separate from analytics (what people do); both follow the personal-data rules above.
-- Instrument with OpenTelemetry APIs and SDKs and export over OTLP, so the telemetry backend can change without touching code. Vendor agents or SDKs only as an exporter or collector, never as the instrumentation API.
-- Backend first: traces and metrics for every request, with trace context propagated across services (W3C Trace Context). On AWS Lambda, use the OpenTelemetry Lambda layer or ADOT.
-- Clients (web, Flutter, Android, iOS): use the OpenTelemetry SDK for that language where it is stable enough; check its maturity before adopting it and record the decision in the stack file.
-- Follow OpenTelemetry semantic conventions for names and attributes. Never put personal data, health data, tokens or request bodies in spans, metrics, logs or attributes; set `service.name` and `deployment.environment` on every service.
+1. Instrument with OpenTelemetry APIs and SDKs and export over OTLP, so the telemetry backend can change without touching code. Vendor agents or SDKs only as an exporter or collector, never as the instrumentation API.
+2. Backend first: traces and metrics for every request, with trace context propagated across services (W3C Trace Context). On AWS Lambda, use the OpenTelemetry Lambda layer or ADOT.
+3. Clients (web, Flutter, Android, iOS): use the OpenTelemetry SDK for that language where it is stable enough; check its maturity before adopting it and record the decision in the stack file.
+4. Follow OpenTelemetry semantic conventions for names and attributes. Never put personal data, health data, tokens or request bodies in spans, metrics, logs or attributes; set `service.name` and `deployment.environment` on every service.
 
 ## Declaring stacks
 
 Every repo declares its stacks as GitHub topics, one per stack file it uses: `stack-node-typescript`, `stack-web`, `stack-flutter`, `stack-swift-ios`, `stack-kotlin-android`. A monorepo lists every stack it contains. The context sync reads these topics and copies only the matching files, so a repo never loads rules for stacks it doesn't use.
-- Set the topics when the repo is created, and update them in the same PR that adds or removes a stack (topics are repo settings, changed by a maintainer).
-- A repo with no `stack-*` topics gets only this index. Repos without application code (infrastructure, context) need none.
+1. Set the topics when the repo is created, and update them in the same PR that adds or removes a stack (topics are repo settings, changed by a maintainer).
+2. A repo with no `stack-*` topics gets only this index. Repos without application code (infrastructure, context) need none.
 
 ## Adding a stack
 
