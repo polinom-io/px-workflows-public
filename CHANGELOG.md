@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/polinom-io/px-workflows-public/compare/v0.10.1...v0.11.0) (2026-12-07)
+
+
+### Features
+
+* **gate:** add reusable ci / gate workflow ([#42](https://github.com/polinom-io/px-workflows-public/issues/42)) ([04f5c71](https://github.com/polinom-io/px-workflows-public/commit/04f5c7109f3ece815dc663cd5d2f6bcc99193dc2))
+
 ## [0.10.1](https://github.com/polinom-io/px-workflows-public/compare/v0.10.0...v0.10.1) (2026-12-07)
 
 
