@@ -18,35 +18,40 @@ permissions:
 
 jobs:
   t-all-success:
-    permissions: {}
+    permissions:
+      contents: read
     uses: ./.github/workflows/gate.yml
     with:
       results: '{"lint":{"result":"success","outputs":{}},"test":{"result":"success","outputs":{}}}'
       enforce: false
 
   t-failure:
-    permissions: {}
+    permissions:
+      contents: read
     uses: ./.github/workflows/gate.yml
     with:
       results: '{"lint":{"result":"success","outputs":{}},"test":{"result":"failure","outputs":{}}}'
       enforce: false
 
   t-cancelled:
-    permissions: {}
+    permissions:
+      contents: read
     uses: ./.github/workflows/gate.yml
     with:
       results: '{"test":{"result":"cancelled","outputs":{}}}'
       enforce: false
 
   t-skipped:
-    permissions: {}
+    permissions:
+      contents: read
     uses: ./.github/workflows/gate.yml
     with:
       results: '{"lint":{"result":"success","outputs":{}},"node":{"result":"skipped","outputs":{}}}'
       enforce: false
 
   t-skipped-allowed:
-    permissions: {}
+    permissions:
+      contents: read
     uses: ./.github/workflows/gate.yml
     with:
       results: '{"lint":{"result":"success","outputs":{}},"node":{"result":"skipped","outputs":{}}}'
@@ -54,7 +59,8 @@ jobs:
       enforce: false
 
   t-allow-unknown:
-    permissions: {}
+    permissions:
+      contents: read
     uses: ./.github/workflows/gate.yml
     with:
       results: '{"lint":{"result":"success","outputs":{}}}'
@@ -62,14 +68,16 @@ jobs:
       enforce: false
 
   t-empty:
-    permissions: {}
+    permissions:
+      contents: read
     uses: ./.github/workflows/gate.yml
     with:
       results: '{}'
       enforce: false
 
   t-not-json:
-    permissions: {}
+    permissions:
+      contents: read
     uses: ./.github/workflows/gate.yml
     with:
       results: not json

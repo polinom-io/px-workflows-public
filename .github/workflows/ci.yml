@@ -20,7 +20,8 @@ jobs:
   ci:
     needs: [lint]
     if: always()
-    permissions: {}
+    permissions:
+      contents: read
     uses: ./.github/workflows/gate.yml
     with:
       results: ${{ toJSON(needs) }}

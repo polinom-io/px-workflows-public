@@ -87,7 +87,8 @@ jobs:
   ci:
     needs: [lint, test]
     if: always()         # required, or a failed need skips the gate
-    permissions: {}
+    permissions:
+      contents: read
     uses: polinom-io/px-workflows-public/.github/workflows/gate.yml@<sha> # vX.Y.Z
     with:
       results: ${{ toJSON(needs) }}
