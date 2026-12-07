@@ -20,7 +20,8 @@ Polinom.io rules are synced into `.ai/` and edited centrally, not here. Load the
 - `.github/workflows/security.yml`: gitleaks and OSV-Scanner (pinned binaries, sha256-verified); `security-check.yml` runs it on this repo.
 - `.github/workflows/pr-standard.yml`: PR title and body against the org PR structure; `pr-standard-check.yml` checks this repo's PRs and tests it with fixtures.
 - `.github/workflows/gitignore-check.yml`: `.gitignore` keeps the secrets block last and stack snippets have no `!` lines; `gitignore-check-test.yml` tests it with fixtures.
-- `.github/workflows/lint.yml`: actionlint on PRs that change `.github/`; bump its pinned version and sha256 by hand.
+- `.github/workflows/lint.yml`: actionlint, called by `ci.yml`; bump its pinned version and sha256 by hand.
+- `.github/workflows/gate.yml`: final `ci / gate` check over the caller's `needs` (`toJSON(needs)`); skips fail unless in `allow-skipped`; `gate-check.yml` tests it; `ci.yml` is this repo's own gate.
 - `.github/dependabot.yml`: weekly updates of the pinned actions.
 
 ## Rules

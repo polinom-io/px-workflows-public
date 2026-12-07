@@ -1,0 +1,26 @@
+# This repo's own CI and its `ci / gate` required check. No paths filter on
+# purpose: a required check must run on every PR. The light jobs it gates run
+# here; the per-workflow *-check.yml self-tests keep their own paths filters.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/lint.yml
+
+  ci:
+    needs: [lint]
+    if: always()
+    permissions: {}
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: ${{ toJSON(needs) }}

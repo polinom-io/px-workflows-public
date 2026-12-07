@@ -21,6 +21,7 @@ jobs:
 | [`security.yml`](.github/workflows/security.yml) | gitleaks over the full git history (`secrets` job) and OSV-Scanner on lockfiles, failing at CVSS >= 7 (`dependencies` job) |
 | [`pr-standard.yml`](.github/workflows/pr-standard.yml) | PR title (Conventional Commit, ≤ 72 chars, all PRs) and body sections Summary, Test plan and Checklist (human and agent PRs) |
 | [`gitignore-check.yml`](.github/workflows/gitignore-check.yml) | `.gitignore` keeps the secrets block last; stack snippets in `gitignore/` have no `!` lines (`check` job) |
+| [`gate.yml`](.github/workflows/gate.yml) | Final `ci / gate` check: fails if any job it is given failed, was cancelled or was skipped (`gate` job) |
 
 Inputs, required permissions and caller examples are in each file's header.
 
@@ -68,3 +69,43 @@ jobs:
 ```
 
 The title is checked on every PR, bots included: a Conventional Commit with a lowercase description, no final period, at most 72 characters. Human and agent PRs also need the org template's `## Summary`, `## Test plan` and `## Checklist` (five items, ticked or not) with text. For bot authors (user type Bot) only the body is skipped; the branch name never skips anything. The `test-*` inputs exist only for this repo's tests.
+
+## CI gate
+
+Add a final job with id `ci` that calls `gate.yml`, so every repo reports the same required check, `ci / gate`. It passes only when every job in its `needs` passed. A skipped job fails the gate unless its id is in `allow-skipped`.
+
+```yaml
+on:
+  pull_request:          # no paths or paths-ignore on this workflow
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  lint: ...
+  test: ...
+  ci:
+    needs: [lint, test]
+    if: always()         # required, or a failed need skips the gate
+    permissions: {}
+    uses: polinom-io/px-workflows-public/.github/workflows/gate.yml@<sha> # vX.Y.Z
+    with:
+      results: ${{ toJSON(needs) }}
+      # allow-skipped: node
+```
+
+Rules for callers:
+
+1. The gate must always report. Give the `ci` job `if: always()`, and put no `paths` or `paths-ignore` on the workflow's `pull_request` trigger: a required check that never runs stays "Expected" and blocks the PR.
+2. List in `needs` every quality job the repo has (lint, typecheck, test, build, and so on). A job that calls a reusable workflow, such as `ci-node.yml`, counts as one entry.
+3. `allow-skipped` is empty by default. Use it only for the documented cost skips below, naming the caller's job id that calls the workflow.
+
+Documented cost skips (the only accepted `allow-skipped` uses):
+
+| # | Workflow | `allow-skipped` value | Why |
+|---|---|---|---|
+| 1 | `ci-node.yml` | the caller's job id that calls it | On draft PRs its job is skipped and the call can report `skipped`. A PR whose files match none of `paths` reports `success`, so it needs no entry. |
+
+`ci-swift.yml` needs no entry: its `ci` job always runs, so the call reports `success` when macOS work is skipped by design.
+
+A repo with no quality jobs yet doesn't call the gate with empty `needs` (that fails); it needs a recorded exception instead.
