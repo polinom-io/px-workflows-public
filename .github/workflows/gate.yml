@@ -1,0 +1,111 @@
+# Reusable final gate for a repo's CI: one stable required check, `ci / gate`,
+# that passes only when every quality job it is given passed.
+#
+# A reusable workflow cannot see its caller's jobs, so the caller passes their
+# results: `results: ${{ toJSON(needs) }}`. The gate fails when any job:
+#   - failed or was cancelled;
+#   - was skipped, unless its id is listed in `allow-skipped`;
+# and when `results` is empty or not JSON, or `allow-skipped` names a job that
+# is not in `results` (a typo would otherwise hide a skip).
+#
+# Caller example (pin by full commit SHA). The caller job id must be `ci`, so
+# the check reads `ci / gate`:
+#
+#   on:
+#     pull_request:          # no paths or paths-ignore here: a required check
+#     push:                  # that never runs stays "Expected" and blocks the PR
+#       branches: [main]
+#   permissions:
+#     contents: read
+#   jobs:
+#     lint: ...
+#     test: ...
+#     ci:
+#       needs: [lint, test]
+#       if: always()         # required: without it a failed need skips the gate
+#       permissions:
+#         contents: read
+#       uses: polinom-io/px-workflows-public/.github/workflows/gate.yml@<sha> # vX.Y.Z
+#       with:
+#         results: ${{ toJSON(needs) }}
+#         # allow-skipped: node   # only documented cost skips; see the README
+#
+# A job that calls a reusable workflow (for example ci-node.yml) is one entry in
+# `needs`: the gate sees that call's overall result, not its inner jobs.
+name: gate
+
+on:
+  workflow_call:
+    inputs:
+      results:
+        description: The caller's needs as JSON, from toJSON(needs)
+        type: string
+        required: true
+      allow-skipped:
+        description: Job ids (space or comma separated) whose skipped result passes. Empty by default; list only documented cost skips
+        type: string
+        default: ""
+      runner:
+        description: Runner label. ubuntu-slim (1 vCPU, no Docker, 15-minute job limit) is cheapest; override if a job needs more
+        type: string
+        default: ubuntu-slim
+      enforce:
+        description: Fail the job when the gate fails. false only reports, for this repo's tests
+        type: boolean
+        default: true
+    outputs:
+      result:
+        description: pass or fail
+        value: ${{ jobs.gate.outputs.result }}
+      problems:
+        description: One line per problem, empty when the gate passes
+        value: ${{ jobs.gate.outputs.problems }}
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+      problems: ${{ steps.check.outputs.problems }}
+    steps:
+      - name: Check job results
+        id: check
+        env:
+          RESULTS: ${{ inputs.results }}
+          ALLOW: ${{ inputs.allow-skipped }}
+          ENFORCE: ${{ inputs.enforce }}
+        run: |
+          if ! jq -e 'type == "object"' >/dev/null 2>&1 <<< "$RESULTS"; then
+            problems="results: not a JSON object"
+          elif [ "$(jq 'length' <<< "$RESULTS")" -eq 0 ]; then
+            problems="results: no jobs (the caller job needs no quality jobs)"
+          else
+            problems=$(jq -r --arg allow "$ALLOW" '
+              ($allow | [splits("[\\s,]+")] | map(select(. != ""))) as $allowed
+              | ([to_entries[]
+                  | select(.value.result != "success")
+                  | select(.value.result != "skipped" or ((.key | IN($allowed[])) | not))
+                  | "\(.key): \(.value.result)"]
+                + [$allowed[] as $id | select(has($id) | not) | "\($id): in allow-skipped but not in results"])
+              | .[]' <<< "$RESULTS")
+          fi
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS" 2>/dev/null || true
+          if [ -n "$problems" ]; then result=fail; else result=pass; fi
+          {
+            echo "result=$result"
+            echo "problems<<EOF_PROBLEMS"
+            echo "$problems"
+            echo "EOF_PROBLEMS"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$result" = fail ]; then
+            while IFS= read -r line; do echo "::error::$line"; done <<< "$problems"
+            [ "$ENFORCE" = true ] && exit 1
+            echo "enforce is false: reporting only."
+          else
+            echo "Gate passed."
+          fi

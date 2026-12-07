@@ -1,0 +1,123 @@
+# Tests gate.yml with fixed results in enforce: false, which reports without
+# failing; the assert job checks each outcome so the run stays green.
+name: gate-check
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/gate.yml
+      - .github/workflows/gate-check.yml
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/gate.yml
+      - .github/workflows/gate-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  t-all-success:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"lint":{"result":"success","outputs":{}},"test":{"result":"success","outputs":{}}}'
+      enforce: false
+
+  t-failure:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"lint":{"result":"success","outputs":{}},"test":{"result":"failure","outputs":{}}}'
+      enforce: false
+
+  t-cancelled:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"test":{"result":"cancelled","outputs":{}}}'
+      enforce: false
+
+  t-skipped:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"lint":{"result":"success","outputs":{}},"node":{"result":"skipped","outputs":{}}}'
+      enforce: false
+
+  t-skipped-allowed:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"lint":{"result":"success","outputs":{}},"node":{"result":"skipped","outputs":{}}}'
+      allow-skipped: node
+      enforce: false
+
+  t-allow-unknown:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"lint":{"result":"success","outputs":{}}}'
+      allow-skipped: nod
+      enforce: false
+
+  t-empty:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{}'
+      enforce: false
+
+  t-not-json:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: not json
+      enforce: false
+
+  assert:
+    needs: [t-all-success, t-failure, t-cancelled, t-skipped, t-skipped-allowed, t-allow-unknown, t-empty, t-not-json]
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Assert outcomes
+        env:
+          JOBS: ${{ join(needs.*.result, ' ') }}
+          OK: ${{ needs.t-all-success.outputs.result }}
+          FAIL: ${{ needs.t-failure.outputs.result }}
+          FAIL_P: ${{ needs.t-failure.outputs.problems }}
+          CANCEL: ${{ needs.t-cancelled.outputs.result }}
+          SKIP: ${{ needs.t-skipped.outputs.result }}
+          SKIP_P: ${{ needs.t-skipped.outputs.problems }}
+          SKIP_OK: ${{ needs.t-skipped-allowed.outputs.result }}
+          UNKNOWN: ${{ needs.t-allow-unknown.outputs.result }}
+          UNKNOWN_P: ${{ needs.t-allow-unknown.outputs.problems }}
+          EMPTY: ${{ needs.t-empty.outputs.result }}
+          BAD: ${{ needs.t-not-json.outputs.result }}
+        run: |
+          fail=0
+          check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
+          has() { case "$2" in *"$3"*) echo "ok   $1";; *) echo "::error::$1: '$3' not in '$2'"; fail=1;; esac; }
+          check "all test jobs succeed" "$JOBS" "success success success success success success success success"
+          check "all success passes" "$OK" "pass"
+          check "failure fails" "$FAIL" "fail"
+          has "failure: job named" "$FAIL_P" "test: failure"
+          check "cancelled fails" "$CANCEL" "fail"
+          check "skipped fails by default" "$SKIP" "fail"
+          has "skipped: job named" "$SKIP_P" "node: skipped"
+          check "allowed skip passes" "$SKIP_OK" "pass"
+          check "unknown allow-skipped id fails" "$UNKNOWN" "fail"
+          has "unknown: id named" "$UNKNOWN_P" "nod: in allow-skipped but not in results"
+          check "empty results fail" "$EMPTY" "fail"
+          check "non-JSON results fail" "$BAD" "fail"
+          exit "$fail"
