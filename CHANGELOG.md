@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/polinom-io/px-workflows-public/compare/v0.10.0...v0.10.1) (2026-12-07)
+
+
+### Miscellaneous Chores
+
+* release 0.10.1 ([#40](https://github.com/polinom-io/px-workflows-public/issues/40)) ([a2e389a](https://github.com/polinom-io/px-workflows-public/commit/a2e389a09304a61175412966dcba49f0759ffc80))
+
 ## [0.10.0](https://github.com/polinom-io/px-workflows-public/compare/v0.9.0...v0.10.0) (2026-12-02)
 
 
