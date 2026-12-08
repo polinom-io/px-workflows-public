@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/polinom-io/px-workflows-public/main/schemas/lockfiles.schema.json",
+  "title": "Lockfile coverage manifest (.lockfiles.json)",
+  "description": "One unit per lockfile: which dependency manifests it covers, the frozen install command, and the Dependabot update that keeps it current. Checked by lockfiles-check.yml; keep this schema and the jq rules in lockfiles-check.yml in step.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "units"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "ignore": {
+      "description": "Globs (from the repo root) of manifests that need no lockfile, such as test fixtures or examples. `*` matches across `/`.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/unit" }
+    }
+  },
+  "$defs": {
+    "unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["root", "manager"],
+      "properties": {
+        "root": {
+          "description": "Directory of the unit, relative to the repo root (\".\" for the root).",
+          "type": "string",
+          "not": { "pattern": "^/|(^|/)\\.\\.(/|$)" }
+        },
+        "manager": {
+          "description": "Package manager. Sets the default manifest, lockfile and Dependabot ecosystem.",
+          "enum": ["pnpm", "npm", "yarn", "flutter", "dart", "gradle", "swiftpm", "uv", "poetry"]
+        },
+        "install": {
+          "description": "Frozen install command CI runs for this unit, e.g. pnpm install --frozen-lockfile.",
+          "type": "string",
+          "minLength": 1
+        },
+        "members": {
+          "description": "Other manifests this lockfile covers: \"workspace\" reads the manager's workspace list; an array lists globs under root.",
+          "oneOf": [
+            { "const": "workspace" },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        },
+        "manifest": { "description": "Override the default manifest file name.", "type": "string" },
+        "lockfile": { "description": "Override the default lockfile path or glob under root.", "type": "string" },
+        "dependabot": {
+          "description": "Override the Dependabot ecosystem or directory (default: the manager's ecosystem and /<root>).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "package-ecosystem": { "type": "string" },
+            "directory": { "type": "string" }
+          }
+        },
+        "status": { "enum": ["active", "planned", "exempt"], "default": "active" },
+        "reason": { "type": "string", "minLength": 1 },
+        "until": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "active" } } },
+          "then": { "required": ["install"] }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["planned", "exempt"] } }, "required": ["status"] },
+          "then": { "required": ["reason", "until"] }
+        }
+      ]
+    }
+  }
+}
