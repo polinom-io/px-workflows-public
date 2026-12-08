@@ -86,8 +86,7 @@ jobs:
           config_rel=${CONFIG:-.lockfiles.json}
           today=${TODAY:-$(date -u +%F)}
           cd "$repo_dir" || { echo "working directory not found: $repo_dir"; exit 1; }
-          for tool in jq yq; do command -v "$tool" >/dev/null || { echo "$tool is required (preinstalled on GitHub-hosted Ubuntu runners)"; exit 1; }; done
-          [ "${BASH_VERSINFO[0]}" -ge 4 ] || { echo "bash 4 or later is required"; exit 1; }
+          command -v jq >/dev/null || { echo "jq is required (preinstalled on GitHub-hosted Ubuntu runners)"; exit 1; }
 
           problems=()
           problem() { problems+=("$1"); }
@@ -157,29 +156,39 @@ jobs:
             if type != "object" then "top level must be an object"
             else
               ((keys - ["$schema","version","units","ignore"])[] | "unknown top-level key: \(.)"),
+              (if has("$schema") and (."$schema" | type) != "string" then "$schema must be a string" else empty end),
               (if .version != 1 then "version must be 1" else empty end),
-              (if (.ignore // []) | (type != "array" or any(.[]; type != "string")) then "ignore must be an array of strings" else empty end),
+              (if has("ignore") and (.ignore | (type != "array" or any(.[]; type != "string")) ) then "ignore must be an array of strings" else empty end),
               (if (.units | type) != "array" or (.units | length) == 0 then "units must be a non-empty array"
                else .units | to_entries[] | .key as $i | .value as $u | "units[\($i)]" as $p |
                  if ($u | type) != "object" then "\($p): must be an object"
                  else
-                   (($u | keys) - unit_keys)[] as $k | "\($p): unknown key: \($k)"
-                 end,
+                   ((($u | keys) - unit_keys)[] as $k | "\($p): unknown key: \($k)"),
                  (if ($u.root | type) != "string" or ($u.root | test("^/|(^|/)\\.\\.(/|$)")) then "\($p).root must be a relative path inside the repo" else empty end),
                  (if ($u.manager | IN(managers[]) | not) then "\($p).manager must be one of \(managers | join(", "))" else empty end),
-                 (if ($u.status // "active" | IN("active","planned","exempt") | not) then "\($p).status must be active, planned or exempt" else empty end),
-                 (if ($u.status // "active") == "active" and (($u.install | type) != "string" or $u.install == "") then "\($p).install is required for an active unit" else empty end),
-                 (if ($u.members != null) and ($u.members != "workspace") and (($u.members | type) != "array" or any($u.members[]; type != "string")) then "\($p).members must be \"workspace\" or an array of globs" else empty end),
-                 (if ($u.dependabot != null) and (($u.dependabot | type) != "object" or (($u.dependabot | keys) - ["package-ecosystem","directory"] | length) > 0) then "\($p).dependabot may only set package-ecosystem and directory" else empty end),
-                 (if ($u.status // "active") != "active" then
-                    (if ($u.reason | type) != "string" or $u.reason == "" then "\($p).reason is required when status is \($u.status)" else empty end),
-                    (if ($u.until | type) != "string" or ($u.until | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not) then "\($p).until (YYYY-MM-DD) is required when status is \($u.status)"
-                     elif $u.until < $today then "\($p).until \($u.until) has passed: activate the unit or renew the exception"
+                 (if ($u | has("status")) and ($u.status | IN("active","planned","exempt") | not) then "\($p).status must be active, planned or exempt" else empty end),
+                 (if ($u.status // "active") == "active" and ($u | has("install") | not) then "\($p).install is required for an active unit" else empty end),
+                 (if ($u | has("install")) and (($u.install | type) != "string" or $u.install == "") then "\($p).install must be a non-empty string" else empty end),
+                 (if ($u | has("members")) and ($u.members != "workspace") and (($u.members | type) != "array" or any($u.members[]; type != "string")) then "\($p).members must be \"workspace\" or an array of globs" else empty end),
+                 (if ($u | has("manifest")) and ($u.manifest | type) != "string" then "\($p).manifest must be a string" else empty end),
+                 (if ($u | has("lockfile")) and ($u.lockfile | type) != "string" then "\($p).lockfile must be a string" else empty end),
+                 (if ($u | has("dependabot")) and (($u.dependabot | type) != "object" or (($u.dependabot | keys) - ["package-ecosystem","directory"] | length) > 0 or any($u.dependabot[]; type != "string")) then "\($p).dependabot may only set package-ecosystem and directory, as strings" else empty end),
+                 (if ($u | has("reason")) and (($u.reason | type) != "string" or $u.reason == "") then "\($p).reason must be a non-empty string" else empty end),
+                 (if ($u | has("until")) and (($u.until | type) != "string" or ($u.until | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not)) then "\($p).until must be a YYYY-MM-DD string" else empty end),
+                 (if ($u.status // "active") != "active" and ($u.status | IN("planned","exempt")) then
+                    (if ($u | has("reason") | not) then "\($p).reason is required when status is \($u.status)" else empty end),
+                    (if ($u | has("until") | not) then "\($p).until (YYYY-MM-DD) is required when status is \($u.status)"
+                     elif ($u.until | type) == "string" and $u.until < $today then "\($p).until \($u.until) has passed: activate the unit or renew the exception"
                      else empty end)
                   else empty end)
+                 end
                end)
-            end' "$config_rel")
+            end' "$config_rel" 2>&1 || echo "rules could not be evaluated (jq error)")
           [ "${#problems[@]}" -gt 0 ] && finish
+          # Tests only: stop after the schema rules.
+          [ "${SCHEMA_ONLY:-}" = 1 ] && finish
+          command -v yq >/dev/null || { echo "yq v4 is required (preinstalled on GitHub-hosted Ubuntu runners)"; exit 1; }
+          [ "${BASH_VERSINFO[0]}" -ge 4 ] || { echo "bash 4 or later is required"; exit 1; }
 
           # --- manifests in the repo ---------------------------------------------------
           ignore_globs=()

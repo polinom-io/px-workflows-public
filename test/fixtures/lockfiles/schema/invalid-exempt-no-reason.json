@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "units": [
+    {
+      "root": "apps/a",
+      "manager": "npm",
+      "install": "npm ci",
+      "status": "exempt",
+      "until": "2099-12-31"
+    }
+  ]
+}

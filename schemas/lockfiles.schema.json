@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/polinom-io/px-workflows-public/main/schemas/lockfiles.schema.json",
   "title": "Lockfile coverage manifest (.lockfiles.json)",
-  "description": "One unit per lockfile: which dependency manifests it covers, the frozen install command, and the Dependabot update that keeps it current. Checked by lockfiles-check.yml; keep this schema and the jq rules in lockfiles-check.yml in step.",
+  "description": "One unit per lockfile: which dependency manifests it covers, the frozen install command, and the Dependabot update that keeps it current. Checked by lockfiles-check.yml; The jq rules in lockfiles-check.yml mirror this schema: change both in the same PR and add a fixture to test/fixtures/lockfiles/schema/; lockfiles-check-test.yml fails when they disagree.",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "units"],
