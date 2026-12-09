@@ -1,5 +1,52 @@
+# --- macOS ---
 .DS_Store
-# Agent worktrees
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+.DocumentRevisions-V100
+.TemporaryItems
+
+# --- Claude Code (local only) ---
+.claude/settings.local.json
 .claude/worktrees/
-# Python virtual environments (uv sync in test/lockfiles)
+
+# --- Stack: python ---
 .venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# --- Secrets and sensitive data (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+id_rsa*
+id_ed25519*
+credentials.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+# Personal data exports: use synthetic fixtures instead
+*.sql.gz
+*.dump
