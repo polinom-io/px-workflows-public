@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../schemas/lockfiles.schema.json",
+  "version": 1,
+  "units": [
+    { "root": ".", "manager": "pnpm", "members": "workspace", "install": "pnpm install --frozen-lockfile" },
+    { "root": "apps/legacy-admin", "manager": "npm", "install": "npm ci" },
+    { "root": "apps/mobile-a", "manager": "flutter", "install": "flutter pub get --enforce-lockfile" },
+    { "root": "apps/mobile-b", "manager": "flutter", "install": "flutter pub get --enforce-lockfile" },
+    {
+      "root": "android",
+      "manager": "gradle",
+      "members": ["**/build.gradle.kts"],
+      "status": "planned",
+      "reason": "Gradle dependency locking not enabled yet",
+      "until": "2099-12-31"
+    }
+  ],
+  "ignore": ["examples/*"]
+}

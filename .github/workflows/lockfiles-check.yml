@@ -1,0 +1,306 @@
+# Reusable lockfile coverage check. Reads `.lockfiles.json` (one unit per
+# lockfile; schema: schemas/lockfiles.schema.json) and fails when:
+#   - the file is missing or breaks the schema rules;
+#   - a dependency manifest (package.json, pubspec.yaml, build.gradle(.kts),
+#     Package.swift, pyproject.toml) is covered by no unit or by more than one;
+#   - an active unit has no lockfile, or no Dependabot update for its ecosystem
+#     and directory;
+#   - a planned or exempt unit is past its `until` date.
+# No network and no install: it reads files only. Lockfile-to-manifest sync is
+# the job of the repo's frozen install in CI.
+#
+# Caller example (pin by full commit SHA); the check is named `<caller job> / check`:
+#
+#   on:
+#     pull_request:
+#     push:
+#       branches: [main]
+#   permissions:
+#     contents: read
+#   jobs:
+#     lockfiles:
+#       permissions:
+#         contents: read
+#       uses: polinom-io/px-workflows-public/.github/workflows/lockfiles-check.yml@<sha> # vX.Y.Z
+name: lockfiles-check
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Repo directory that holds the config and the manifests
+        type: string
+        default: "."
+      config:
+        description: Config path, relative to working-directory
+        type: string
+        default: .lockfiles.json
+      runner:
+        description: Runner label. ubuntu-slim (1 vCPU, no Docker, 15-minute job limit) is cheapest; it has jq and yq
+        type: string
+        default: ubuntu-slim
+      enforce:
+        description: Fail the job when the check fails. false only reports, for this repo's tests
+        type: boolean
+        default: true
+    outputs:
+      result:
+        description: pass or fail
+        value: ${{ jobs.check.outputs.result }}
+      problems:
+        description: One line per problem, empty when the check passes
+        value: ${{ jobs.check.outputs.problems }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+      problems: ${{ steps.check.outputs.problems }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check lockfile coverage
+        id: check
+        shell: bash
+        env:
+          WORKING_DIRECTORY: ${{ inputs.working-directory }}
+          CONFIG: ${{ inputs.config }}
+          ENFORCE: ${{ inputs.enforce }}
+        # test/lockfiles/run.sh extracts this script by the step id and tests it.
+        run: |
+          # Env: WORKING_DIRECTORY (default .), CONFIG (default .lockfiles.json, relative
+          # to it), ENFORCE (default true), TODAY=YYYY-MM-DD (tests only). Prints one line
+          # per problem; writes result and problems to $GITHUB_OUTPUT when set.
+          set +e -uo pipefail
+
+          repo_dir=${WORKING_DIRECTORY:-.}
+          config_rel=${CONFIG:-.lockfiles.json}
+          today=${TODAY:-$(date -u +%F)}
+          cd "$repo_dir" || { echo "working directory not found: $repo_dir"; exit 1; }
+          command -v jq >/dev/null || { echo "jq is required (preinstalled on GitHub-hosted Ubuntu runners)"; exit 1; }
+
+          problems=()
+          problem() { problems+=("$1"); }
+
+          finish() {
+            local result=pass line
+            [ "${#problems[@]}" -gt 0 ] && result=fail
+            if [ "$result" = pass ]; then echo "lockfiles: ok"; else printf '%s\n' "${problems[@]}"; fi
+            if [ -n "${GITHUB_OUTPUT:-}" ]; then
+              {
+                echo "result=$result"
+                echo "problems<<EOF_PROBLEMS"
+                [ "$result" = fail ] && printf '%s\n' "${problems[@]}"
+                echo "EOF_PROBLEMS"
+              } >> "$GITHUB_OUTPUT"
+              [ "$result" = fail ] && for line in "${problems[@]}"; do echo "::error::$line"; done
+            fi
+            if [ "$result" = fail ]; then
+              [ "${ENFORCE:-true}" = true ] && exit 1
+              echo "enforce is false: reporting only."
+            fi
+            exit 0
+          }
+
+          # Manager defaults: manifest, lockfile, Dependabot ecosystem.
+          defaults() {
+            case "$1" in
+              pnpm) echo "package.json pnpm-lock.yaml npm" ;;
+              npm) echo "package.json package-lock.json npm" ;;
+              yarn) echo "package.json yarn.lock npm" ;;
+              flutter|dart) echo "pubspec.yaml pubspec.lock pub" ;;
+              gradle) echo "build.gradle.kts **/gradle.lockfile gradle" ;;
+              swiftpm) echo "Package.swift Package.resolved swift" ;;
+              uv) echo "pyproject.toml uv.lock uv" ;;
+              poetry) echo "pyproject.toml poetry.lock pip" ;;
+              *) return 1 ;;
+            esac
+          }
+
+          # join ROOT PATH: path under root, without a leading ./
+          join() { if [ "$1" = "." ] || [ -z "$1" ]; then echo "${2#./}"; else echo "${1%/}/${2#./}"; fi; }
+
+          # matches PATH GLOB: `*` matches across `/`; a `**/` may also match nothing.
+          matches() {
+            local path=$1 glob=${2#./}
+            # shellcheck disable=SC2053 # unquoted on purpose: pattern match
+            [[ $path == $glob ]] && return 0
+            # shellcheck disable=SC2053
+            [[ $glob == *'**/'* ]] && [[ $path == ${glob//\*\*\//} ]] && return 0
+            return 1
+          }
+
+          # --- config and schema rules -------------------------------------------------
+          if [ ! -f "$config_rel" ]; then
+            problem "$config_rel: missing"
+            finish
+          fi
+          if ! jq -e . "$config_rel" >/dev/null 2>&1; then
+            problem "$config_rel: not valid JSON"
+            finish
+          fi
+
+          # Same rules as schemas/lockfiles.schema.json; keep the two in step.
+          while IFS= read -r line; do [ -n "$line" ] && problem "$config_rel: $line"; done < <(jq -r --arg today "$today" '
+            def managers: ["pnpm","npm","yarn","flutter","dart","gradle","swiftpm","uv","poetry"];
+            def unit_keys: ["root","manager","install","members","manifest","lockfile","dependabot","status","reason","until"];
+            if type != "object" then "top level must be an object"
+            else
+              ((keys - ["$schema","version","units","ignore"])[] | "unknown top-level key: \(.)"),
+              (if has("$schema") and (."$schema" | type) != "string" then "$schema must be a string" else empty end),
+              (if .version != 1 then "version must be 1" else empty end),
+              (if has("ignore") and (.ignore | (type != "array" or any(.[]; type != "string")) ) then "ignore must be an array of strings" else empty end),
+              (if (.units | type) != "array" or (.units | length) == 0 then "units must be a non-empty array"
+               else .units | to_entries[] | .key as $i | .value as $u | "units[\($i)]" as $p |
+                 if ($u | type) != "object" then "\($p): must be an object"
+                 else
+                   ((($u | keys) - unit_keys)[] as $k | "\($p): unknown key: \($k)"),
+                 (if ($u.root | type) != "string" or ($u.root | test("^/|(^|/)\\.\\.(/|$)")) then "\($p).root must be a relative path inside the repo" else empty end),
+                 (if ($u.manager | IN(managers[]) | not) then "\($p).manager must be one of \(managers | join(", "))" else empty end),
+                 (if ($u | has("status")) and ($u.status | IN("active","planned","exempt") | not) then "\($p).status must be active, planned or exempt" else empty end),
+                 (if ($u.status // "active") == "active" and ($u | has("install") | not) then "\($p).install is required for an active unit" else empty end),
+                 (if ($u | has("install")) and (($u.install | type) != "string" or $u.install == "") then "\($p).install must be a non-empty string" else empty end),
+                 (if ($u | has("members")) and ($u.members != "workspace") and (($u.members | type) != "array" or any($u.members[]; type != "string")) then "\($p).members must be \"workspace\" or an array of globs" else empty end),
+                 (if ($u | has("manifest")) and ($u.manifest | type) != "string" then "\($p).manifest must be a string" else empty end),
+                 (if ($u | has("lockfile")) and ($u.lockfile | type) != "string" then "\($p).lockfile must be a string" else empty end),
+                 (if ($u | has("dependabot")) and (($u.dependabot | type) != "object" or (($u.dependabot | keys) - ["package-ecosystem","directory"] | length) > 0 or any($u.dependabot[]; type != "string")) then "\($p).dependabot may only set package-ecosystem and directory, as strings" else empty end),
+                 (if ($u | has("reason")) and (($u.reason | type) != "string" or $u.reason == "") then "\($p).reason must be a non-empty string" else empty end),
+                 (if ($u | has("until")) and (($u.until | type) != "string" or ($u.until | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not)) then "\($p).until must be a YYYY-MM-DD string" else empty end),
+                 (if ($u.status // "active") != "active" and ($u.status | IN("planned","exempt")) then
+                    (if ($u | has("reason") | not) then "\($p).reason is required when status is \($u.status)" else empty end),
+                    (if ($u | has("until") | not) then "\($p).until (YYYY-MM-DD) is required when status is \($u.status)"
+                     elif ($u.until | type) == "string" and $u.until < $today then "\($p).until \($u.until) has passed: activate the unit or renew the exception"
+                     else empty end)
+                  else empty end)
+                 end
+               end)
+            end' "$config_rel" 2>&1 || echo "rules could not be evaluated (jq error)")
+          [ "${#problems[@]}" -gt 0 ] && finish
+          # Tests only: stop after the schema rules.
+          [ "${SCHEMA_ONLY:-}" = 1 ] && finish
+          command -v yq >/dev/null || { echo "yq v4 is required (preinstalled on GitHub-hosted Ubuntu runners)"; exit 1; }
+          [ "${BASH_VERSINFO[0]}" -ge 4 ] || { echo "bash 4 or later is required"; exit 1; }
+
+          # --- manifests in the repo ---------------------------------------------------
+          ignore_globs=()
+          while IFS= read -r g; do [ -n "$g" ] && ignore_globs+=("$g"); done < <(jq -r '.ignore // [] | .[]' "$config_rel")
+
+          found=()
+          while IFS= read -r f; do
+            f=${f#./}
+            skip=false
+            for g in ${ignore_globs[@]+"${ignore_globs[@]}"}; do matches "$f" "$g" && { skip=true; break; }; done
+            $skip || found+=("$f")
+          done < <(find . \( -name node_modules -o -name .git -o -name .dart_tool -o -name .build -o -name build -o -name Pods -o -name .venv \) -prune -o -type f \
+            \( -name package.json -o -name pubspec.yaml -o -name build.gradle -o -name build.gradle.kts -o -name Package.swift -o -name pyproject.toml \) -print | sort)
+
+          # --- Dependabot ---------------------------------------------------------------
+          dependabot_json='{"updates":[]}'
+          for d in .github/dependabot.yml .github/dependabot.yaml; do
+            if [ -f "$d" ]; then
+              if ! dependabot_json=$(yq -o=json '.' "$d" 2>/dev/null); then problem "$d: not valid YAML"; dependabot_json='{"updates":[]}'; fi
+              break
+            fi
+          done
+
+          # has_dependabot ECOSYSTEM DIR: an update for ECOSYSTEM whose directory is DIR or
+          # whose directories list matches it.
+          has_dependabot() {
+            local eco=$1 dir=$2 entry
+            while IFS= read -r entry; do
+              entry=${entry%/}; [ -z "$entry" ] && entry=/
+              [ "$entry" = "$dir" ] && return 0
+              matches "${dir#/}" "${entry#/}" && [ "$entry" != / ] && return 0
+            done < <(jq -r --arg eco "$eco" '.updates // [] | .[] | select(."package-ecosystem" == $eco) | (.directory // empty), (.directories // [] | .[])' <<< "$dependabot_json")
+            return 1
+          }
+
+          # --- units ---------------------------------------------------------------------
+          declare -A covered_by=()
+          unit_count=$(jq '.units | length' "$config_rel")
+          for ((i = 0; i < unit_count; i++)); do
+            unit=$(jq -c ".units[$i]" "$config_rel")
+            root=$(jq -r '.root' <<< "$unit"); root=${root%/}; [ -z "$root" ] && root=.
+            manager=$(jq -r '.manager' <<< "$unit")
+            status=$(jq -r '.status // "active"' <<< "$unit")
+            read -r def_manifest def_lockfile def_eco <<< "$(defaults "$manager")"
+            manifest=$(jq -r --arg d "$def_manifest" '.manifest // $d' <<< "$unit")
+            if [ "$manager" = gradle ] && [ "$(jq -r '.manifest // ""' <<< "$unit")" = "" ] && [ ! -f "$(join "$root" build.gradle.kts)" ] && [ -f "$(join "$root" build.gradle)" ]; then
+              manifest=build.gradle
+            fi
+            lockfile=$(jq -r --arg d "$def_lockfile" '.lockfile // $d' <<< "$unit")
+            eco=$(jq -r --arg d "$def_eco" '.dependabot."package-ecosystem" // $d' <<< "$unit")
+            dep_dir=$(jq -r --arg d "/$( [ "$root" = . ] && echo "" || echo "$root")" '.dependabot.directory // $d' <<< "$unit")
+            dep_dir=${dep_dir%/}; [ -z "$dep_dir" ] && dep_dir=/
+            label="units[$i] ($manager at $root)"
+
+            # Member patterns, as paths from the repo root.
+            patterns=("$(join "$root" "$manifest")")
+            members_kind=$(jq -r '.members | if . == null then "none" elif . == "workspace" then "workspace" else "list" end' <<< "$unit")
+            excludes=()
+            if [ "$members_kind" = list ]; then
+              while IFS= read -r g; do [ -n "$g" ] && patterns+=("$(join "$root" "$g")"); done < <(jq -r '.members[]' <<< "$unit")
+            elif [ "$members_kind" = workspace ]; then
+              ws=()
+              case "$manager" in
+                pnpm)
+                  ws_file=$(join "$root" pnpm-workspace.yaml)
+                  if [ -f "$ws_file" ]; then
+                    while IFS= read -r g; do [ -n "$g" ] && ws+=("$g"); done < <(yq -r '.packages // [] | .[]' "$ws_file")
+                  else problem "$label: members is \"workspace\" but $ws_file is missing"; fi ;;
+                npm|yarn)
+                  while IFS= read -r g; do [ -n "$g" ] && ws+=("$g"); done < <(jq -r '.workspaces | if type == "array" then .[] elif type == "object" then (.packages // [])[] else empty end' "$(join "$root" package.json)" 2>/dev/null) ;;
+                flutter|dart)
+                  while IFS= read -r g; do [ -n "$g" ] && ws+=("$g"); done < <(yq -r '.workspace // [] | .[]' "$(join "$root" pubspec.yaml)" 2>/dev/null) ;;
+                uv)
+                  while IFS= read -r g; do [ -n "$g" ] && ws+=("$g"); done < <(yq -p toml -o json '.' "$(join "$root" pyproject.toml)" 2>/dev/null | jq -r '.tool.uv.workspace.members // [] | .[]') ;;
+                *) problem "$label: members \"workspace\" is not supported for $manager; list the globs" ;;
+              esac
+              [ "${#ws[@]}" -eq 0 ] && problem "$label: members is \"workspace\" but no workspace members were found"
+              for g in ${ws[@]+"${ws[@]}"}; do
+                if [[ $g == '!'* ]]; then excludes+=("$(join "$root" "${g#!}")/$manifest")
+                else patterns+=("$(join "$root" "${g%/}")/$manifest"); fi
+              done
+            fi
+
+            # The unit's own manifest must exist.
+            [ -f "${patterns[0]}" ] || problem "$label: manifest ${patterns[0]} not found"
+
+            for f in ${found[@]+"${found[@]}"}; do
+              hit=false
+              for p in "${patterns[@]}"; do matches "$f" "$p" && { hit=true; break; }; done
+              for x in ${excludes[@]+"${excludes[@]}"}; do matches "$f" "$x" && { hit=false; break; }; done
+              $hit && covered_by[$f]="${covered_by[$f]:-}${covered_by[$f]:+, }units[$i]"
+            done
+
+            [ "$status" = active ] || continue
+
+            # Lockfile: the path (or glob) under root must match a file.
+            lock_path=$(join "$root" "$lockfile")
+            lock_found=false
+            if [ -f "$lock_path" ]; then lock_found=true
+            else
+              while IFS= read -r f; do matches "${f#./}" "$lock_path" && { lock_found=true; break; }; done < <(find . \( -name node_modules -o -name .git \) -prune -o -type f -name "$(basename "$lockfile")" -print)
+            fi
+            $lock_found || problem "$label: lockfile $lock_path not found"
+
+            has_dependabot "$eco" "$dep_dir" || problem "$label: no Dependabot update for package-ecosystem \"$eco\" with directory \"$dep_dir\""
+          done
+
+          # --- coverage ------------------------------------------------------------------
+          for f in ${found[@]+"${found[@]}"}; do
+            by=${covered_by[$f]:-}
+            if [ -z "$by" ]; then problem "$f: not covered by any unit"
+            elif [[ $by == *,* ]]; then problem "$f: covered by more than one unit ($by)"; fi
+          done
+
+          finish

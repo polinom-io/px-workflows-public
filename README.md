@@ -22,6 +22,7 @@ jobs:
 | [`pr-standard.yml`](.github/workflows/pr-standard.yml) | PR title (Conventional Commit, ≤ 72 chars, all PRs) and body sections Summary, Test plan and Checklist (human and agent PRs) |
 | [`gitignore-check.yml`](.github/workflows/gitignore-check.yml) | `.gitignore` keeps the secrets block last; stack snippets in `gitignore/` have no `!` lines (`check` job) |
 | [`gate.yml`](.github/workflows/gate.yml) | Final `ci / gate` check: fails if any job it is given failed, was cancelled or was skipped (`gate` job) |
+| [`lockfiles-check.yml`](.github/workflows/lockfiles-check.yml) | Every dependency manifest is covered by a committed lockfile, listed in `.lockfiles.json` and updated by Dependabot (`check` job) |
 
 Inputs, required permissions and caller examples are in each file's header.
 
@@ -110,3 +111,80 @@ Documented cost skips (the only accepted `allow-skipped` uses):
 `ci-swift.yml` needs no entry: its `ci` job always runs, so the call reports `success` when macOS work is skipped by design.
 
 A repo with no quality jobs yet doesn't call the gate with empty `needs` (that fails); it needs a recorded exception instead.
+
+## Lockfile coverage
+
+`lockfiles-check.yml` checks that every dependency manifest in a repo has a committed lockfile, a frozen install command and a Dependabot update. It is built for monorepos with several ecosystems and several lockfiles per ecosystem, and needs no network and no install.
+
+### Why
+
+Tools that read lockfiles, such as vulnerability scanners and pinned-dependency scorecards, find the lockfiles that exist. They do not report a manifest that has none, a lockfile CI ignores, or a package directory Dependabot never visits. In a monorepo those gaps appear as new apps and packages are added. As of 2026-12 we found no standard for this, only per-repo scripts that compare one manifest with one lockfile. This check makes coverage explicit and reviewable in one file.
+
+### The file
+
+`.lockfiles.json` at the repo root has one **unit** per lockfile. Each unit says which manifests that lockfile covers. Schema: [`schemas/lockfiles.schema.json`](schemas/lockfiles.schema.json); point `$schema` at a tagged copy for editor completion.
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/polinom-io/px-workflows-public/<tag>/schemas/lockfiles.schema.json",
+  "version": 1,
+  "units": [
+    { "root": ".", "manager": "pnpm", "members": "workspace", "install": "pnpm install --frozen-lockfile" },
+    { "root": "apps/admin", "manager": "npm", "install": "npm ci" },
+    { "root": "apps/mobile", "manager": "flutter", "install": "flutter pub get --enforce-lockfile" },
+    {
+      "root": "android", "manager": "gradle", "members": ["**/build.gradle.kts"],
+      "status": "planned", "reason": "Gradle dependency locking not enabled yet", "until": "2027-01-31"
+    }
+  ],
+  "ignore": ["examples/*", "test/fixtures/*"]
+}
+```
+
+`root` and `manager` set the defaults, which `manifest`, `lockfile` and `dependabot` can override:
+
+| # | `manager` | Manifest | Lockfile | Dependabot `package-ecosystem` |
+|---|---|---|---|---|
+| 1 | pnpm | package.json | pnpm-lock.yaml | npm |
+| 2 | npm | package.json | package-lock.json | npm |
+| 3 | yarn | package.json | yarn.lock | npm |
+| 4 | flutter, dart | pubspec.yaml | pubspec.lock | pub |
+| 5 | gradle | build.gradle.kts (or build.gradle) | `**/gradle.lockfile` | gradle |
+| 6 | swiftpm | Package.swift | Package.resolved | swift |
+| 7 | uv | pyproject.toml | uv.lock | uv |
+| 8 | poetry | pyproject.toml | poetry.lock | pip |
+
+`members` says which other manifests the lockfile covers:
+
+1. Omitted: only the manifest at `root`.
+2. `"workspace"`: the manager's workspace list (`pnpm-workspace.yaml` with `!` exclusions, `workspaces` in package.json, `workspace:` in pubspec.yaml, `tool.uv.workspace.members`).
+3. An array: globs under `root`. In every glob here, `*` matches across `/`.
+
+### What fails
+
+1. `.lockfiles.json` is missing, is not JSON, or breaks the schema rules.
+2. A manifest (package.json, pubspec.yaml, build.gradle(.kts), Package.swift, pyproject.toml) outside `ignore`, `node_modules` and build folders is covered by no unit, or by more than one.
+3. An active unit has no lockfile, or `.github/dependabot.yml` has no update for its ecosystem whose `directory` is `/<root>` or whose `directories` matches it.
+4. A `planned` or `exempt` unit has no `reason`, or its `until` date has passed.
+
+Whether a lockfile matches its manifest is not checked here. The unit's frozen `install` command in the repo's own CI does that.
+
+### Call it
+
+```yaml
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  lockfiles:
+    permissions:
+      contents: read
+    uses: polinom-io/px-workflows-public/.github/workflows/lockfiles-check.yml@<sha> # vX.Y.Z
+```
+
+It runs on `ubuntu-slim` and needs bash 4+, jq and yq v4, all preinstalled there. `test/lockfiles/run.sh` tests it against mutated copies of `test/fixtures/lockfiles/valid-monorepo`.
+
+The check applies the schema rules with jq, because no JSON Schema validator is preinstalled on the runners. `test/lockfiles/schema-parity.sh` keeps the two in step: every file in `test/fixtures/lockfiles/schema/` is named `valid-*` or `invalid-*`, and both the jq rules and the schema (through a pinned `check-jsonschema`, in the test job only) must give that verdict. A rule change touches the schema, the jq rules and a fixture in the same PR. The `until` date check is jq-only, since JSON Schema cannot compare with today.

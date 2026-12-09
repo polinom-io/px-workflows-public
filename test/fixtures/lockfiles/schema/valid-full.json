@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../../schemas/lockfiles.schema.json",
+  "version": 1,
+  "units": [
+    {
+      "root": ".",
+      "manager": "pnpm",
+      "members": "workspace",
+      "install": "pnpm install --frozen-lockfile"
+    },
+    {
+      "root": "apps/a",
+      "manager": "npm",
+      "install": "npm ci",
+      "manifest": "package.json",
+      "lockfile": "package-lock.json",
+      "dependabot": {
+        "package-ecosystem": "npm",
+        "directory": "/apps/a"
+      },
+      "status": "active"
+    },
+    {
+      "root": "android",
+      "manager": "gradle",
+      "members": [
+        "**/build.gradle.kts"
+      ],
+      "status": "planned",
+      "reason": "not yet",
+      "until": "2099-12-31"
+    },
+    {
+      "root": "ios",
+      "manager": "swiftpm",
+      "status": "exempt",
+      "reason": "vendored",
+      "until": "2099-12-31",
+      "install": "swift package resolve"
+    }
+  ],
+  "ignore": [
+    "examples/*"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "units": [
+    {
+      "root": "apps/a",
+      "manager": "npm",
+      "install": "",
+      "status": "planned",
+      "reason": "r",
+      "until": "2099-12-31"
+    }
+  ]
+}

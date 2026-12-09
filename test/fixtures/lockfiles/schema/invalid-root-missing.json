@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "units": [
+    {
+      "manager": "npm",
+      "install": "npm ci"
+    }
+  ]
+}
