@@ -3,7 +3,8 @@
 # on the valid fixture (must pass) and on a fixture-free directory (must fail).
 # schema-parity checks that schemas/lockfiles.schema.json and the jq rules agree
 # on every file in test/fixtures/lockfiles/schema/. Its validator,
-# check-jsonschema, runs in this test job only; callers never install it.
+# check-jsonschema, is pinned by hash in test/lockfiles/uv.lock and runs in this
+# test job only; callers never install it.
 name: lockfiles-check-test
 
 on:
@@ -44,15 +45,24 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-    env:
-      # Pinned dev-time validator; bump by hand after reading its changelog.
-      CHECK_JSONSCHEMA_VERSION: 0.40.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # uv binary pinned by version and SHA-256; no cache, so nothing persists between runs.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          checksum: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
+          require-checksums: true
+          enable-cache: false
+      # Every package is pinned by SHA-256 in uv.lock; --locked fails if the lock
+      # no longer matches pyproject.toml.
+      - name: Install the validator from the lock
+        working-directory: test/lockfiles
+        run: uv sync --locked --only-group test
       - name: Compare schema and jq verdicts
-        run: VALIDATE="pipx run --spec check-jsonschema==${CHECK_JSONSCHEMA_VERSION} check-jsonschema" bash test/lockfiles/schema-parity.sh
+        run: VALIDATE=test/lockfiles/.venv/bin/check-jsonschema bash test/lockfiles/schema-parity.sh
 
   t-valid:
     permissions:

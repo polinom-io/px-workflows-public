@@ -1,0 +1,8 @@
+{
+  "$schema": "./schemas/lockfiles.schema.json",
+  "version": 1,
+  "units": [
+    { "root": "test/lockfiles", "manager": "uv", "install": "uv sync --locked --only-group test" }
+  ],
+  "ignore": ["test/fixtures/*"]
+}
