@@ -1,4 +1,5 @@
-# Weekly updates for the actions pinned in .github/workflows. Minor and patch
+# Weekly updates for the actions pinned in .github/workflows and the uv lock of
+# the test tools in test/lockfiles. Minor and patch
 # updates are grouped; majors get their own PR. Titles follow Conventional Commits.
 version: 2
 updates:
@@ -13,3 +14,10 @@ updates:
       actions-minor-patch:
         patterns: ["*"]
         update-types: [minor, patch]
+  - package-ecosystem: uv
+    directory: /test/lockfiles
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: test
+      include: scope        # test(deps): bump …

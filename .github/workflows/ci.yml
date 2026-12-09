@@ -17,8 +17,13 @@ jobs:
       contents: read
     uses: ./.github/workflows/lint.yml
 
+  lockfiles:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/lockfiles-check.yml
+
   ci:
-    needs: [lint]
+    needs: [lint, lockfiles]
     if: always()
     permissions:
       contents: read

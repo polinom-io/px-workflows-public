@@ -1,3 +1,5 @@
 .DS_Store
 # Agent worktrees
 .claude/worktrees/
+# Python virtual environments (uv sync in test/lockfiles)
+.venv/

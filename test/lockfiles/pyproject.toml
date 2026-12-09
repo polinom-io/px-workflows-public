@@ -1,0 +1,14 @@
+# Dev-time tools for test/lockfiles/schema-parity.sh. Not a package.
+# Every dependency is pinned by SHA-256 in uv.lock; CI installs it with
+# `uv sync --locked`. Regenerate the lock locally with `uv lock`.
+[project]
+name = "lockfiles-tests"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+test = ["check-jsonschema==0.40.0"]
+
+[tool.uv]
+package = false
