@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/polinom-io/px-workflows-public/compare/v0.11.0...v0.12.0) (2026-12-09)
+
+
+### Features
+
+* **lockfiles:** add lockfile coverage check and schema ([#44](https://github.com/polinom-io/px-workflows-public/issues/44)) ([8f732ff](https://github.com/polinom-io/px-workflows-public/commit/8f732ff5adeeddb1bd1f59544c925156036e3ce5))
+
 ## [0.11.0](https://github.com/polinom-io/px-workflows-public/compare/v0.10.1...v0.11.0) (2026-12-07)
 
 
