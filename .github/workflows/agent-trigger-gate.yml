@@ -1,0 +1,166 @@
+# Reusable trust gate for workflows that run an AI agent on issues, comments,
+# reviews or pull requests. It decides whether the author of the triggering
+# event may start the agent, and outputs `trusted` (true/false).
+#
+# Trusted when either:
+#   - the author is in `allowed-bots` (exact login, e.g. dependabot[bot]) and
+#     GitHub reports the account type as Bot; or
+#   - the author's author_association is OWNER, MEMBER or COLLABORATOR and,
+#     with `check-permission` (default), the repo collaborator permission API
+#     confirms at least `min-permission` (default write). MEMBER alone does not
+#     imply write access to this repo, hence the check. An API error is untrusted.
+# Anyone else gets trusted=false and one log line (author, association, event).
+# The gate itself never fails for an untrusted author: the caller's agent job is
+# skipped by its `if`. It fails only on an event it cannot read.
+#
+# The gate job has contents: read and receives no secrets.
+#
+# Caller example (pin by full commit SHA). Never use pull_request_target and
+# never secrets: inherit: only the agent job gets its one secret, and only
+# after the gate says trusted.
+#
+#   on:
+#     issue_comment:
+#       types: [created]
+#     pull_request_review:
+#       types: [submitted]
+#   permissions:
+#     contents: read
+#   jobs:
+#     gate:
+#       permissions:
+#         contents: read
+#       uses: polinom-io/px-workflows-public/.github/workflows/agent-trigger-gate.yml@<sha> # vX.Y.Z
+#       # with:
+#       #   allowed-bots: dependabot[bot]
+#
+#     agent:                       # reads untrusted text: read-only + comment only
+#       needs: gate
+#       if: needs.gate.outputs.trusted == 'true'
+#       runs-on: ubuntu-latest
+#       permissions:
+#         contents: read
+#         issues: write            # comment on issues
+#         pull-requests: write     # comment on pull requests
+#       steps:
+#         - uses: actions/checkout@<sha> # vX.Y.Z
+#           with:
+#             persist-credentials: false
+#         - uses: anthropics/claude-code-action@<sha> # vX.Y.Z
+#           with:
+#             anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+#
+#     apply:                       # any write (push, label, merge) runs here,
+#       needs: [gate, agent]       # after a human approves the environment
+#       if: needs.gate.outputs.trusted == 'true'
+#       runs-on: ubuntu-slim
+#       environment: agent-writes  # protected: required reviewers
+#       permissions:
+#         contents: write
+#       steps: ...
+name: agent-trigger-gate
+
+on:
+  workflow_call:
+    inputs:
+      allowed-bots:
+        description: Bot logins allowed to trigger the agent, comma or newline separated (e.g. dependabot[bot])
+        type: string
+        default: ""
+      check-permission:
+        description: Confirm OWNER/MEMBER/COLLABORATOR authors with the collaborator permission API
+        type: boolean
+        default: true
+      min-permission:
+        description: Lowest repo permission accepted by check-permission (triage, write, maintain or admin)
+        type: string
+        default: write
+      runner:
+        description: Runner label. ubuntu-slim (1 vCPU, no Docker, 15-minute job limit) is cheapest
+        type: string
+        default: ubuntu-slim
+    outputs:
+      trusted:
+        description: "'true' when the event author may start the agent, otherwise 'false'"
+        value: ${{ jobs.gate.outputs.trusted }}
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      trusted: ${{ steps.decide.outputs.trusted }}
+    steps:
+      # No checkout: the decision uses only the event payload and the API.
+      # test/agent-gate/run.sh extracts this script by step id.
+      - name: Decide whether the author is trusted
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          ALLOWED_BOTS: ${{ inputs.allowed-bots }}
+          CHECK_PERMISSION: ${{ inputs.check-permission }}
+          MIN_PERMISSION: ${{ inputs.min-permission }}
+        run: |
+          set -euo pipefail
+          # The object whose author matters, per event.
+          case "$EVENT_NAME" in
+            issues)                      path='.issue' ;;
+            issue_comment)               path='.comment' ;;
+            pull_request)                path='.pull_request' ;;
+            pull_request_review)         path='.review' ;;
+            pull_request_review_comment) path='.comment' ;;
+            discussion)                  path='.discussion' ;;
+            discussion_comment)          path='.comment' ;;
+            *) echo "::error::agent-trigger-gate: unsupported event '$EVENT_NAME'"; exit 1 ;;
+          esac
+          author=$(jq -r "$path.user.login // empty" "$GITHUB_EVENT_PATH")
+          kind=$(jq -r "$path.user.type // empty" "$GITHUB_EVENT_PATH")
+          assoc=$(jq -r "$path.author_association // empty" "$GITHUB_EVENT_PATH")
+          if [ -z "$author" ]; then
+            echo "::error::agent-trigger-gate: no author at $path.user.login in the '$EVENT_NAME' payload"; exit 1
+          fi
+
+          rank() { case "$1" in admin) echo 4;; maintain) echo 3;; write) echo 2;; triage) echo 1;; *) echo 0;; esac; }
+          if [ "$(rank "$MIN_PERMISSION")" -eq 0 ]; then
+            echo "::error::agent-trigger-gate: min-permission must be triage, write, maintain or admin"; exit 1
+          fi
+
+          trusted=false
+          reason=""
+          allowed_bot=false
+          set -f                                 # logins like name[bot] are not globs
+          for bot in ${ALLOWED_BOTS//,/ }; do   # split on commas, spaces and newlines
+            if [ "$bot" = "$author" ]; then allowed_bot=true; fi
+          done
+          if [ "$kind" = "Bot" ] && [ "$allowed_bot" = true ]; then
+            trusted=true; reason="allowed bot"
+          else
+            case "$assoc" in
+              OWNER|MEMBER|COLLABORATOR)
+                if [ "$CHECK_PERMISSION" = "true" ]; then
+                  perm=$(gh api "repos/$REPO/collaborators/$author/permission" --jq .permission 2>/dev/null || echo error)
+                  if [ "$(rank "$perm")" -ge "$(rank "$MIN_PERMISSION")" ]; then
+                    trusted=true; reason="$assoc with $perm permission"
+                  else
+                    reason="$assoc but permission '$perm' is below $MIN_PERMISSION"
+                  fi
+                else
+                  trusted=true; reason="$assoc"
+                fi ;;
+              *) reason="association not trusted" ;;
+            esac
+          fi
+
+          if [ "$trusted" = true ]; then
+            echo "Trusted: author=$author association=${assoc:-none} event=$EVENT_NAME ($reason)"
+          else
+            echo "Ignored: author=$author association=${assoc:-none} event=$EVENT_NAME ($reason)"
+          fi
+          echo "trusted=$trusted" >> "$GITHUB_OUTPUT"

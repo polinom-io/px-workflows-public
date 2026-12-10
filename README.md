@@ -22,6 +22,7 @@ jobs:
 | [`pr-standard.yml`](.github/workflows/pr-standard.yml) | PR title (Conventional Commit, ≤ 72 chars, all PRs) and body sections Summary, Test plan and Checklist (human and agent PRs) |
 | [`gitignore-check.yml`](.github/workflows/gitignore-check.yml) | `.gitignore` keeps the secrets block last; stack snippets in `gitignore/` have no `!` lines (`check` job) |
 | [`gate.yml`](.github/workflows/gate.yml) | Final `ci / gate` check: fails if any job it is given failed, was cancelled or was skipped (`gate` job) |
+| [`agent-trigger-gate.yml`](.github/workflows/agent-trigger-gate.yml) | Trust gate for workflows that run an AI agent: output `trusted` is true only for OWNER, MEMBER or COLLABORATOR authors with write access, or allowed bots; untrusted authors are skipped, never a failure (`gate` job). Caller example in the file header |
 | [`lockfiles-check.yml`](.github/workflows/lockfiles-check.yml) | Every dependency manifest is covered by a committed lockfile, listed in `.lockfiles.json` and updated by Dependabot (`check` job) |
 
 Inputs, required permissions and caller examples are in each file's header.

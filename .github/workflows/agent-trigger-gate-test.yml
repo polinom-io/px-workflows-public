@@ -1,0 +1,55 @@
+# Tests agent-trigger-gate.yml: the decision script on synthetic events
+# (test/agent-gate/run.sh, fake gh), and a live call on this repo's own pull
+# requests, whose authors have write access, to prove the permission API works
+# with a contents: read token.
+name: agent-trigger-gate-test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  script:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run fixture cases
+        run: bash test/agent-gate/run.sh
+
+  live:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/agent-trigger-gate.yml
+
+  assert:
+    needs: [script, live]
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Assert outcomes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCRIPT: ${{ needs.script.result }}
+          LIVE: ${{ needs.live.result }}
+          TRUSTED: ${{ needs.live.outputs.trusted }}
+        run: |
+          fail=0
+          if [ "$SCRIPT" = success ]; then echo "ok   fixture cases"
+          else echo "::error::fixture cases: $SCRIPT"; fail=1; fi
+          if [ "$EVENT_NAME" = pull_request ]; then
+            if [ "$LIVE" = success ] && [ "$TRUSTED" = true ]; then echo "ok   live: PR author trusted"
+            else echo "::error::live: result=$LIVE trusted=$TRUSTED (expected success/true)"; fail=1; fi
+          fi
+          exit "$fail"
