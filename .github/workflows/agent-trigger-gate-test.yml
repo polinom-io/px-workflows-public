@@ -1,7 +1,8 @@
 # Tests agent-trigger-gate.yml: the decision script on synthetic events
 # (test/agent-gate/run.sh, fake gh), and a live call on this repo's own pull
-# requests, whose authors have write access, to prove the permission API works
-# with a contents: read token.
+# requests: a human author with write access must be trusted (proves the
+# permission API works with a contents: read token), and a bot author (the
+# release PR) must not, since the live call lists no allowed bots.
 name: agent-trigger-gate-test
 
 on:
@@ -44,12 +45,15 @@ jobs:
           SCRIPT: ${{ needs.script.result }}
           LIVE: ${{ needs.live.result }}
           TRUSTED: ${{ needs.live.outputs.trusted }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
         run: |
           fail=0
           if [ "$SCRIPT" = success ]; then echo "ok   fixture cases"
           else echo "::error::fixture cases: $SCRIPT"; fail=1; fi
           if [ "$EVENT_NAME" = pull_request ]; then
-            if [ "$LIVE" = success ] && [ "$TRUSTED" = true ]; then echo "ok   live: PR author trusted"
-            else echo "::error::live: result=$LIVE trusted=$TRUSTED (expected success/true)"; fail=1; fi
+            expected=true
+            if [ "$AUTHOR_TYPE" = Bot ]; then expected=false; fi
+            if [ "$LIVE" = success ] && [ "$TRUSTED" = "$expected" ]; then echo "ok   live: $AUTHOR_TYPE author trusted=$TRUSTED"
+            else echo "::error::live: result=$LIVE trusted=$TRUSTED (expected success/$expected for a $AUTHOR_TYPE author)"; fail=1; fi
           fi
           exit "$fail"
