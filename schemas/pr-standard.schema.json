@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/polinom-io/px-workflows-public/blob/main/schemas/pr-standard.schema.json",
+  "title": "PR standard rules",
+  "description": "Rules for pull request titles and bodies, read by pr-standard.yml (inline copy, kept equal by a parity test) and by local pre-PR checks that pin a released copy. Messages use {placeholders}: types (space separated), length, max_length, name, label. The org pull request template is the source of the checklist wording; this file only holds the keywords that identify each item.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "title", "body", "messages"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "title": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["types", "pattern", "max_length"],
+      "properties": {
+        "types": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z]+$" } },
+        "pattern": { "type": "string", "minLength": 1, "description": "Full-match regex; {types} is replaced by the types joined with |." },
+        "max_length": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skip_for_bots", "strip_html_comments", "required_sections", "optional_sections", "checklist_item_pattern", "checklist_keywords"],
+      "properties": {
+        "skip_for_bots": { "type": "boolean", "description": "Body checks are skipped for authors of type Bot; the title is always checked." },
+        "strip_html_comments": { "type": "boolean" },
+        "required_sections": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "optional_sections": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 }, "description": "Documented only; not checked." },
+        "checklist_item_pattern": { "type": "string", "minLength": 1 },
+        "checklist_keywords": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["keyword", "label"],
+            "properties": {
+              "keyword": { "type": "string", "pattern": "^[a-z ]+$", "description": "Lowercase text an item must contain." },
+              "label": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "messages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title_format", "title_length", "section_missing", "section_empty", "checklist_missing"],
+      "properties": {
+        "title_format": { "type": "string", "minLength": 1 },
+        "title_length": { "type": "string", "minLength": 1 },
+        "section_missing": { "type": "string", "minLength": 1 },
+        "section_empty": { "type": "string", "minLength": 1 },
+        "checklist_missing": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

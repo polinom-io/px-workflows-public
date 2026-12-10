@@ -197,5 +197,6 @@ The check applies the schema rules with jq, because no JSON Schema validator is 
 |---|---|
 | [`schemas/lockfiles.schema.json`](schemas/lockfiles.schema.json) | `.lockfiles.json`, read by `lockfiles-check.yml` |
 | [`schemas/agent-action-log.schema.json`](schemas/agent-action-log.schema.json) | One event per tool call by an agent or harness, as flat OpenTelemetry log attributes (`gen_ai.*`, `service.*`, plus `px.*` org attributes). Executed sensitive actions need an approval id, author and time; blocked ones a reason. No personal data, secrets or file contents. |
+| [`schemas/pr-standard.json`](schemas/pr-standard.json) | Not a schema but the PR standard rules themselves (title types, pattern and length, required sections, checklist keywords, messages), validated by [`schemas/pr-standard.schema.json`](schemas/pr-standard.schema.json). `pr-standard.yml` holds an identical copy; local pre-PR checks should pin this file by tag instead of repeating the rules. |
 
 Pin a schema by tag: `https://raw.githubusercontent.com/polinom-io/px-workflows-public/<tag>/schemas/<file>`.

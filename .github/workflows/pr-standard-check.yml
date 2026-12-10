@@ -11,6 +11,19 @@ permissions:
   contents: read
 
 jobs:
+  # schemas/pr-standard.json and the RULES block in pr-standard.yml must match.
+  rules-parity:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare inline rules with the published file
+        run: bash test/pr-standard/run.sh
+
   pr-standard:
     permissions:
       contents: read

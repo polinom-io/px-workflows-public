@@ -16,6 +16,10 @@
 # Body checks are skipped only when the author is a bot (user type Bot, which
 # only GitHub Apps have). The head branch never skips anything on its own.
 #
+# The rules and messages are the RULES block in the step, a copy of
+# schemas/pr-standard.json (released with this repo, so local pre-PR checks can
+# pin the same rules); a parity job in pr-standard-check.yml keeps them equal.
+#
 # Title and body reach the script only through env vars.
 #
 # Caller example (pin by full commit SHA). Include `edited` so fixing the title or
@@ -87,7 +91,77 @@ jobs:
           TEST_AUTHOR_TYPE: ${{ inputs.test-author-type }}
         shell: python3 {0}
         run: |
-          import os, re, sys
+          import json, os, re, sys
+
+          # rules:begin. Copy of schemas/pr-standard.json without "$schema"; the
+          # pr-standard-check.yml parity job fails if they differ. Edit both together.
+          RULES = json.loads(r"""
+          {
+            "version": 1,
+            "title": {
+              "types": [
+                "feat",
+                "fix",
+                "perf",
+                "refactor",
+                "docs",
+                "test",
+                "build",
+                "ci",
+                "chore",
+                "style",
+                "revert"
+              ],
+              "pattern": "(?:{types})(?:\\([a-z0-9._-]+\\))?!?: [^A-Z].*[^.]",
+              "max_length": 72
+            },
+            "body": {
+              "skip_for_bots": true,
+              "strip_html_comments": true,
+              "required_sections": [
+                "Summary",
+                "Test plan",
+                "Checklist"
+              ],
+              "optional_sections": [
+                "After merge",
+                "Notes",
+                "Not in this PR"
+              ],
+              "checklist_item_pattern": "^\\s*[-*]\\s+\\[[ xX]\\]\\s+",
+              "checklist_keywords": [
+                {
+                  "keyword": "signed",
+                  "label": "Commits are signed"
+                },
+                {
+                  "keyword": "secret",
+                  "label": "No secrets, keys or tokens"
+                },
+                {
+                  "keyword": "personal data",
+                  "label": "No real personal data"
+                },
+                {
+                  "keyword": "reusable workflow",
+                  "label": "Shared reusable workflow considered"
+                },
+                {
+                  "keyword": "docs",
+                  "label": "Docs updated"
+                }
+              ]
+            },
+            "messages": {
+              "title_format": "Title is not a Conventional Commit with a lowercase description and no final period (<type>(<scope>)?: <description>; types: {types})",
+              "title_length": "Title is {length} characters; limit is {max_length}",
+              "section_missing": "Missing section \"## {name}\"",
+              "section_empty": "Section \"## {name}\" is empty",
+              "checklist_missing": "Checklist item missing: \"{label}\""
+            }
+          }
+          """)
+          # rules:end
 
           env = os.environ
           test = env["TEST_MODE"] == "true"
@@ -98,19 +172,19 @@ jobs:
           title = env.get(src + "TITLE", "")
           body = (env.get(src + "BODY", "") or "").replace("\r\n", "\n")
           is_bot = env.get(src + "AUTHOR_TYPE", "") == "Bot"
-
+          msg = RULES["messages"]
           problems = []
 
-          # Org Conventional Commit title rule: lowercase type, optional scope and !,
-          # description not starting uppercase or ending with a period, <= 72 characters.
-          types = "feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert"
-          if not re.fullmatch(rf"(?:{types})(?:\([a-z0-9._-]+\))?!?: [^A-Z].*[^.]", title):
-              problems.append(f"Title is not a Conventional Commit with a lowercase description and no final period (<type>(<scope>)?: <description>; types: {types.replace('|', ' ')})")
-          if len(title) > 72:
-              problems.append(f"Title is {len(title)} characters; limit is 72")
+          t = RULES["title"]
+          types = "|".join(t["types"])
+          if not re.fullmatch(t["pattern"].replace("{types}", types), title):
+              problems.append(msg["title_format"].format(types=" ".join(t["types"])))
+          if len(title) > t["max_length"]:
+              problems.append(msg["title_length"].format(length=len(title), max_length=t["max_length"]))
 
-          if not is_bot:
-              text = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+          b = RULES["body"]
+          if not (is_bot and b["skip_for_bots"]):
+              text = re.sub(r"<!--.*?-->", "", body, flags=re.S) if b["strip_html_comments"] else body
               sections = {}
               current = None
               for line in text.split("\n"):
@@ -121,25 +195,18 @@ jobs:
                   elif current is not None:
                       sections[current].append(line)
 
-              for name in ("Summary", "Test plan", "Checklist"):
+              for name in b["required_sections"]:
                   key = name.lower()
                   if key not in sections:
-                      problems.append(f'Missing section "## {name}"')
+                      problems.append(msg["section_missing"].format(name=name))
                   elif not "\n".join(sections[key]).strip():
-                      problems.append(f'Section "## {name}" is empty')
+                      problems.append(msg["section_empty"].format(name=name))
 
               if sections.get("checklist"):
-                  items = [l.lower() for l in sections["checklist"] if re.match(r"^\s*[-*]\s+\[[ xX]\]\s+", l)]
-                  keywords = {
-                      "signed": "Commits are signed",
-                      "secret": "No secrets, keys or tokens",
-                      "personal data": "No real personal data",
-                      "reusable workflow": "Shared reusable workflow considered",
-                      "docs": "Docs updated",
-                  }
-                  for key, label in keywords.items():
-                      if not any(key in l for l in items):
-                          problems.append(f'Checklist item missing: "{label}"')
+                  items = [l.lower() for l in sections["checklist"] if re.match(b["checklist_item_pattern"], l)]
+                  for entry in b["checklist_keywords"]:
+                      if not any(entry["keyword"] in l for l in items):
+                          problems.append(msg["checklist_missing"].format(label=entry["label"]))
 
           result = "fail" if problems else ("title-only" if is_bot else "pass")
           with open(env["GITHUB_OUTPUT"], "a") as out:

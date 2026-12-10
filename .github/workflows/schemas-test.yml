@@ -1,6 +1,7 @@
 # Tests the schemas published under schemas/ that have no workflow of their own:
 # agent-action-log.schema.json against its valid-* and invalid-* fixtures
-# (test/agent-action-log/run.sh). check-jsonschema comes from
+# (test/agent-action-log/run.sh), and pr-standard.json against its schema.
+# check-jsonschema comes from
 # test/lockfiles/uv.lock (pinned by SHA-256), as in lockfiles-check-test.yml.
 name: schemas-test
 
@@ -34,3 +35,8 @@ jobs:
         run: uv sync --locked --only-group test
       - name: Validate fixtures
         run: VALIDATE=test/lockfiles/.venv/bin/check-jsonschema bash test/agent-action-log/run.sh
+      - name: Validate the PR standard rules file
+        run: |
+          v=test/lockfiles/.venv/bin/check-jsonschema
+          "$v" --check-metaschema schemas/pr-standard.schema.json
+          "$v" --schemafile schemas/pr-standard.schema.json schemas/pr-standard.json
