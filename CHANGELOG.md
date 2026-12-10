@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.13.0](https://github.com/polinom-io/px-workflows-public/compare/v0.12.0...v0.13.0) (2026-12-10)
+
+
+### Features
+
+* **agent-gate:** add reusable trust gate for agent workflows ([#52](https://github.com/polinom-io/px-workflows-public/issues/52)) ([7eddd65](https://github.com/polinom-io/px-workflows-public/commit/7eddd657798afb096dad7f0e25909fc731c130f0))
+
+
+### Bug Fixes
+
+* **security:** replace gitleaks with betterleaks ([#50](https://github.com/polinom-io/px-workflows-public/issues/50)) ([56c51bd](https://github.com/polinom-io/px-workflows-public/commit/56c51bdaf6acbbfabed43f4b2fdbef30e5f7371b))
+* **security:** scan only pull request commits with gitleaks ([#49](https://github.com/polinom-io/px-workflows-public/issues/49)) ([30ff4a6](https://github.com/polinom-io/px-workflows-public/commit/30ff4a683afca79bc79fb96f0dd1ceda7145bcc2))
+
 ## [0.12.0](https://github.com/polinom-io/px-workflows-public/compare/v0.11.0...v0.12.0) (2026-12-09)
 
 
