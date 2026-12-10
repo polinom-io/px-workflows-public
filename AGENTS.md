@@ -23,6 +23,7 @@ Polinom.io rules are synced into `.ai/` and edited centrally, not here. Load the
 - `.github/workflows/lint.yml`: actionlint, called by `ci.yml`; bump its pinned version and sha256 by hand.
 - `.github/workflows/gate.yml`: final `ci / gate` check over the caller's `needs` (`toJSON(needs)`); skips fail unless in `allow-skipped`; `gate-check.yml` tests it; `ci.yml` is this repo's own gate.
 - `.github/workflows/lockfiles-check.yml`: lockfile coverage from `.lockfiles.json` (schema `schemas/lockfiles.schema.json`; the jq rules in the workflow mirror it); `lockfiles-check-test.yml` runs `test/lockfiles/run.sh` (extracts the step script with yq) and `test/lockfiles/schema-parity.sh` (schema vs jq on `test/fixtures/lockfiles/schema/`, with check-jsonschema from `test/lockfiles/uv.lock`, test job only). This repo's own `.lockfiles.json` covers that uv unit; `ci.yml` runs the check.
+- `.github/workflows/agent-trigger-gate.yml`: trust gate for workflows that run an AI agent on issues, comments, reviews or PRs; output `trusted` (OWNER/MEMBER/COLLABORATOR confirmed by the collaborator permission API, or an allowed bot); never fails for untrusted authors; `agent-trigger-gate-test.yml` runs `test/agent-gate/run.sh` (fixtures, fake gh) and a live call.
 - `.github/dependabot.yml`: weekly updates of the pinned actions.
 
 ## Rules
