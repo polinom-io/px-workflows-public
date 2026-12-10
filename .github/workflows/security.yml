@@ -1,10 +1,13 @@
-# Reusable security scans: secrets in git history (gitleaks; pull requests scan
+# Reusable security scans: secrets in git history (Betterleaks, the successor of
+# gitleaks by its author; pull requests scan
 # only their own commits, schedules scan every ref) and known
 # vulnerabilities in lockfiles (OSV-Scanner). Job names `secrets` and
 # `dependencies` are stable so callers can make them required checks.
 #
 # Both tools are the official release binaries, verified against a pinned sha256
-# (no third-party action; gitleaks-action needs a licence for org repos).
+# (no third-party action). Betterleaks keeps the gitleaks flags and reads a
+# .gitleaksignore, but never auto-loads a config from the scanned repo (a pull
+# request could otherwise ship one that silences the scan).
 # Dependabot doesn't update them: bump each *_VERSION and *_SHA256 together from
 # the release asset digest (gh api repos/<owner>/<repo>/releases/tags/<tag>).
 #
@@ -33,7 +36,7 @@ on:
         type: string
         default: ubuntu-slim
       gitleaks:
-        description: Scan git history for secrets (pull requests scan only their own commits)
+        description: Scan git history for secrets with Betterleaks (pull requests scan only their own commits); name kept for compatibility
         type: boolean
         default: true
       osv-scan:
@@ -67,8 +70,8 @@ permissions:
   contents: read
 
 env:
-  GITLEAKS_VERSION: 8.30.1
-  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  BETTERLEAKS_VERSION: 1.10.1
+  BETTERLEAKS_SHA256: c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e
   OSV_VERSION: 2.7.1
   OSV_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
 
@@ -85,28 +88,28 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install gitleaks
+      - name: Install Betterleaks
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          gh release download "v${GITLEAKS_VERSION}" -R gitleaks/gitleaks -p "$asset" -D "$RUNNER_TEMP"
-          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${asset}" | sha256sum -c -
-          tar -xzf "${RUNNER_TEMP}/${asset}" -C "$RUNNER_TEMP" gitleaks
+          asset="betterleaks_${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
+          gh release download "v${BETTERLEAKS_VERSION}" -R betterleaks/betterleaks -p "$asset" -D "$RUNNER_TEMP"
+          echo "${BETTERLEAKS_SHA256}  ${RUNNER_TEMP}/${asset}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${asset}" -C "$RUNNER_TEMP" betterleaks
 
       # Scope by event, so a key-looking file on an unrelated branch can't fail
       # other pull requests or main:
       #   pull_request: only the PR's commits (base..head).
       #   schedule:     every ref (--all), the weekly net for secrets on any branch.
       #   other events: the full history of the checked-out ref.
-      # gitleaks-check.sh in test/security extracts this script by step id.
+      # test/security/secrets-scope.sh extracts this script by step id.
       - name: Scan git history for secrets
-        id: gitleaks
+        id: secrets-scan
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GITLEAKS: ${{ runner.temp }}/gitleaks
+          SCANNER: ${{ runner.temp }}/betterleaks
         run: |
           set -euo pipefail
           case "$EVENT_NAME" in
@@ -123,7 +126,7 @@ jobs:
               log_opts="HEAD"
               echo "Scanning the full history of the checked-out ref" ;;
           esac
-          "$GITLEAKS" git . --log-opts="$log_opts" --redact --no-banner --verbose
+          "$SCANNER" git . --log-opts="$log_opts" --redact --no-banner --verbose
 
   dependencies:
     if: inputs.osv-scan
