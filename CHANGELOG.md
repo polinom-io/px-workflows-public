@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.14.0](https://github.com/polinom-io/px-workflows-public/compare/v0.13.0...v0.14.0) (2026-12-10)
+
+
+### Features
+
+* **docs-numbering:** add reusable section numbering check ([#56](https://github.com/polinom-io/px-workflows-public/issues/56)) ([f990fd5](https://github.com/polinom-io/px-workflows-public/commit/f990fd5ee08d7a0eff359c668abdd1db6e067f06))
+* **pr-standard:** publish the PR standard rules as one versioned file ([#60](https://github.com/polinom-io/px-workflows-public/issues/60)) ([7caabfc](https://github.com/polinom-io/px-workflows-public/commit/7caabfc96d338afb831664ec95f71f9c3bf84b07))
+* **schemas:** add agent action log event schema ([#57](https://github.com/polinom-io/px-workflows-public/issues/57)) ([0817886](https://github.com/polinom-io/px-workflows-public/commit/081788621a412a4283fe738d671131662d24bf1d))
+
 ## [0.13.0](https://github.com/polinom-io/px-workflows-public/compare/v0.12.0...v0.13.0) (2026-12-10)
 
 
