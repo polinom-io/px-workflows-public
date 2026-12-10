@@ -27,7 +27,7 @@ cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 user=$(sed -E 's#.*/collaborators/([^/]+)/permission#\1#' <<<"$2")
 case "$user" in
-  team-dev|org-owner|outside-collab) echo write ;;
+  team-dev|org-owner|outside-collab|private-member) echo write ;;
   team-reader) echo read ;;
   *) echo "HTTP 404" >&2; exit 1 ;;
 esac
@@ -52,6 +52,9 @@ run_case() { # fixture event expected(true|false|error) [check-permission] [allo
 
 run_case comment-none         issue_comment       false
 run_case comment-contributor  issue_comment       false
+run_case comment-private-member issue_comment     true
+run_case comment-contributor  issue_comment       false false
+run_case comment-member-write issue_comment       true  false
 run_case comment-member-write issue_comment       true
 run_case comment-member-read  issue_comment       false
 run_case comment-member-read  issue_comment       true  false

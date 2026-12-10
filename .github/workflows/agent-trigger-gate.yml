@@ -5,10 +5,13 @@
 # Trusted when either:
 #   - the author is in `allowed-bots` (exact login, e.g. dependabot[bot]) and
 #     GitHub reports the account type as Bot; or
-#   - the author's author_association is OWNER, MEMBER or COLLABORATOR and,
-#     with `check-permission` (default), the repo collaborator permission API
-#     confirms at least `min-permission` (default write). MEMBER alone does not
-#     imply write access to this repo, hence the check. An API error is untrusted.
+#   - with `check-permission` (default): the repo collaborator permission API
+#     reports at least `min-permission` (default write) for the author, whatever
+#     the author_association says. The association is not reliable on its own:
+#     an org member with private membership shows as CONTRIBUTOR, and MEMBER does
+#     not imply write access to this repo. An API error is untrusted.
+#   - without `check-permission`: author_association is OWNER, MEMBER or
+#     COLLABORATOR (weaker; for repos that cannot call the API).
 # Anyone else gets trusted=false and one log line (author, association, event).
 # The gate itself never fails for an untrusted author: the caller's agent job is
 # skipped by its `if`. It fails only on an event it cannot read.
@@ -68,7 +71,7 @@ on:
         type: string
         default: ""
       check-permission:
-        description: Confirm OWNER/MEMBER/COLLABORATOR authors with the collaborator permission API
+        description: Decide by the author's repo permission (collaborator permission API); false falls back to author_association
         type: boolean
         default: true
       min-permission:
@@ -141,19 +144,19 @@ jobs:
           done
           if [ "$kind" = "Bot" ] && [ "$allowed_bot" = true ]; then
             trusted=true; reason="allowed bot"
+          elif [ "$kind" = "Bot" ]; then
+            reason="bot not in allowed-bots"
+          elif [ "$CHECK_PERMISSION" = "true" ]; then
+            # Source of truth: the author's permission on this repo.
+            perm=$(gh api "repos/$REPO/collaborators/$author/permission" --jq .permission 2>/dev/null || echo error)
+            if [ "$(rank "$perm")" -ge "$(rank "$MIN_PERMISSION")" ]; then
+              trusted=true; reason="$perm permission"
+            else
+              reason="permission '$perm' is below $MIN_PERMISSION"
+            fi
           else
             case "$assoc" in
-              OWNER|MEMBER|COLLABORATOR)
-                if [ "$CHECK_PERMISSION" = "true" ]; then
-                  perm=$(gh api "repos/$REPO/collaborators/$author/permission" --jq .permission 2>/dev/null || echo error)
-                  if [ "$(rank "$perm")" -ge "$(rank "$MIN_PERMISSION")" ]; then
-                    trusted=true; reason="$assoc with $perm permission"
-                  else
-                    reason="$assoc but permission '$perm' is below $MIN_PERMISSION"
-                  fi
-                else
-                  trusted=true; reason="$assoc"
-                fi ;;
+              OWNER|MEMBER|COLLABORATOR) trusted=true; reason="$assoc (permission not checked)" ;;
               *) reason="association not trusted" ;;
             esac
           fi
