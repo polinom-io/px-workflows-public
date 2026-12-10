@@ -1,0 +1,150 @@
+# Reusable check that docs use section-numbered x.y.z items, so every item can
+# be cited ("rule 4.2.1") and numbers are never reused.
+#
+# A file passes when:
+#   1. every `## N. Title` heading has a number greater than the one before it
+#      (gaps are allowed: a removed section is never renumbered);
+#   2. every item label `N.k`, `N.k.j` starts with the number of the section it
+#      sits in, has at most three parts, and is greater than the previous label
+#      (unique, in document order);
+#   3. there are no bullet lists. Tables and code fences are ignored.
+# Each problem is printed as `error: file:line: message`.
+#
+# `files` takes glob patterns, one per line, relative to working-directory
+# (`**` matches any depth). A pattern that matches nothing fails, so a typo or
+# a moved folder cannot turn the check into a silent pass.
+#
+# Caller example (pin by full commit SHA); the check is named `<caller job> / check`:
+#
+#   on:
+#     pull_request:
+#     push:
+#       branches: [main]
+#   permissions:
+#     contents: read
+#   jobs:
+#     numbering:
+#       permissions:
+#         contents: read
+#       uses: polinom-io/px-workflows-public/.github/workflows/docs-numbering.yml@<sha> # vX.Y.Z
+#       with:
+#         files: |
+#           context/**/*.md
+#           AGENTS.md
+name: docs-numbering
+
+on:
+  workflow_call:
+    inputs:
+      files:
+        description: Glob patterns of the files to check, one per line, relative to working-directory (** matches any depth)
+        type: string
+        required: true
+      working-directory:
+        description: Directory the patterns are relative to
+        type: string
+        default: .
+      runner:
+        description: Runner label. ubuntu-slim (1 vCPU, no Docker, 15-minute job limit) is cheapest; override if a job needs more
+        type: string
+        default: ubuntu-slim
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # test/docs-numbering/run.sh extracts this script by step id.
+      - name: Check section numbering
+        id: numbering
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          FILES: ${{ inputs.files }}
+        run: |
+          python3 -I - <<'PY'
+          """Section-numbered x.y.z docs. Exit: 0 ok, 1 problems found, 64 usage error."""
+          import glob
+          import os
+          import re
+          import sys
+
+          HEADING = re.compile(r"^## (\d+)\. ")
+          LABEL = re.compile(r"^(\d+(?:\.\d+)+) ")
+          BULLET = re.compile(r"^\s*[-*] ")
+
+
+          def check(path):
+              problems = []
+              section = 0
+              previous = ()
+              in_fence = False
+              with open(path, encoding="utf-8") as fh:
+                  lines = fh.read().split("\n")
+              for number, line in enumerate(lines, start=1):
+                  if line.startswith("```"):
+                      in_fence = not in_fence
+                      continue
+                  if in_fence or line.startswith("|"):
+                      continue
+                  heading = HEADING.match(line)
+                  if heading:
+                      value = int(heading.group(1))
+                      if value <= section:
+                          problems.append(f"{path}:{number}: section {value} is not greater than the section before it ({section})")
+                      section = value
+                      previous = ()
+                      continue
+                  if BULLET.match(line):
+                      problems.append(f"{path}:{number}: bullet list; number the item as {section or 'N'}.k instead")
+                      continue
+                  label = LABEL.match(line)
+                  if not label:
+                      continue
+                  parts = tuple(int(p) for p in label.group(1).split("."))
+                  text = label.group(1)
+                  if len(parts) > 3:
+                      problems.append(f"{path}:{number}: {text} has more than three parts (x.y.z is the maximum)")
+                  if parts[0] != section:
+                      problems.append(f"{path}:{number}: {text} is not in section {section}")
+                  elif previous and parts <= previous:
+                      problems.append(f"{path}:{number}: {text} is not greater than the previous label ({'.'.join(map(str, previous))})")
+                  previous = parts
+              return problems
+
+
+          def main():
+              patterns = [p.strip() for p in os.environ.get("FILES", "").splitlines() if p.strip()]
+              if not patterns:
+                  print("error: no file patterns given (input `files`)", file=sys.stderr)
+                  return 64
+              paths = []
+              unmatched = []
+              for pattern in patterns:
+                  found = sorted(p for p in glob.glob(pattern, recursive=True) if os.path.isfile(p))
+                  if not found:
+                      unmatched.append(pattern)
+                  paths += [p for p in found if p not in paths]
+              for pattern in unmatched:
+                  print(f"error: pattern matches no file: {pattern}", file=sys.stderr)
+              if unmatched:
+                  return 64
+              problems = []
+              for path in paths:
+                  problems += check(path)
+              for problem in problems:
+                  print(f"error: {problem}", file=sys.stderr)
+              print(f"Checked {len(paths)} file(s); {len(problems)} problem(s).")
+              return 1 if problems else 0
+
+
+          sys.exit(main())
+          PY

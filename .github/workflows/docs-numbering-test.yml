@@ -1,0 +1,47 @@
+# Tests docs-numbering.yml: the step script on synthetic files
+# (test/docs-numbering/run.sh) and a live call on a valid fixture.
+name: docs-numbering-test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  script:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run cases
+        run: bash test/docs-numbering/run.sh
+
+  live:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docs-numbering.yml
+    with:
+      working-directory: test/fixtures/docs-numbering
+      files: |
+        **/*.md
+
+  assert:
+    needs: [script, live]
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Assert outcomes
+        env:
+          RESULTS: ${{ needs.script.result }} ${{ needs.live.result }}
+        run: |
+          if [ "$RESULTS" = "success success" ]; then echo "ok   script and live call"
+          else echo "::error::expected 'success success', got '$RESULTS'"; exit 1; fi
