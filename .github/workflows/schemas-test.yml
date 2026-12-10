@@ -1,0 +1,36 @@
+# Tests the schemas published under schemas/ that have no workflow of their own:
+# agent-action-log.schema.json against its valid-* and invalid-* fixtures
+# (test/agent-action-log/run.sh). check-jsonschema comes from
+# test/lockfiles/uv.lock (pinned by SHA-256), as in lockfiles-check-test.yml.
+name: schemas-test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  agent-action-log:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # uv binary pinned by version and SHA-256; no cache, so nothing persists between runs.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          checksum: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
+          require-checksums: true
+          enable-cache: false
+      - name: Install the validator from the lock
+        working-directory: test/lockfiles
+        run: uv sync --locked --only-group test
+      - name: Validate fixtures
+        run: VALIDATE=test/lockfiles/.venv/bin/check-jsonschema bash test/agent-action-log/run.sh

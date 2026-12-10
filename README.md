@@ -189,3 +189,12 @@ jobs:
 It runs on `ubuntu-slim` and needs bash 4+, jq and yq v4, all preinstalled there. `test/lockfiles/run.sh` tests it against mutated copies of `test/fixtures/lockfiles/valid-monorepo`.
 
 The check applies the schema rules with jq, because no JSON Schema validator is preinstalled on the runners. `test/lockfiles/schema-parity.sh` keeps the two in step: every file in `test/fixtures/lockfiles/schema/` is named `valid-*` or `invalid-*`, and both the jq rules and the schema (through `check-jsonschema`, pinned by hash in `test/lockfiles/uv.lock` and installed with `uv sync --locked` in the test job only) must give that verdict. A rule change touches the schema, the jq rules and a fixture in the same PR. The `until` date check is jq-only, since JSON Schema cannot compare with today.
+
+## Schemas
+
+| Schema | What it validates |
+|---|---|
+| [`schemas/lockfiles.schema.json`](schemas/lockfiles.schema.json) | `.lockfiles.json`, read by `lockfiles-check.yml` |
+| [`schemas/agent-action-log.schema.json`](schemas/agent-action-log.schema.json) | One event per tool call by an agent or harness, as flat OpenTelemetry log attributes (`gen_ai.*`, `service.*`, plus `px.*` org attributes). Executed sensitive actions need an approval id, author and time; blocked ones a reason. No personal data, secrets or file contents. |
+
+Pin a schema by tag: `https://raw.githubusercontent.com/polinom-io/px-workflows-public/<tag>/schemas/<file>`.

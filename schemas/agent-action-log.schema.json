@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/polinom-io/px-workflows-public/blob/main/schemas/agent-action-log.schema.json",
+  "title": "Agent action log event",
+  "description": "One event per tool call by an agent or harness. Flat keys as OpenTelemetry log attributes: gen_ai.* and service.* follow the OpenTelemetry semantic conventions; px.* are Polinom.io attributes. No personal data, secrets or file contents.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "time", "gen_ai.operation.name", "gen_ai.agent.name", "gen_ai.agent.version",
+    "service.name", "service.version", "px.context.version", "px.owner",
+    "gen_ai.tool.name", "px.tool.operation", "px.tool.arguments_summary",
+    "px.action.sensitive", "px.result"
+  ],
+  "properties": {
+    "time": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$", "description": "UTC, RFC 3339 with Z." },
+    "gen_ai.operation.name": { "const": "execute_tool" },
+    "gen_ai.agent.name": { "type": "string", "minLength": 1 },
+    "gen_ai.agent.id": { "type": "string", "minLength": 1 },
+    "gen_ai.agent.version": { "type": "string", "minLength": 1 },
+    "gen_ai.conversation.id": { "type": "string", "minLength": 1 },
+    "service.name": { "type": "string", "minLength": 1, "description": "The harness, for example claude-code." },
+    "service.version": { "type": "string", "minLength": 1 },
+    "px.context.version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "description": "Version of the rules in force when the action ran (semver)." },
+    "px.owner": { "type": "string", "pattern": "^[^@\\s]+$", "description": "Responsible person's GitHub login or the owning service; never an email." },
+    "gen_ai.tool.name": { "type": "string", "minLength": 1 },
+    "gen_ai.tool.call.id": { "type": "string", "minLength": 1 },
+    "px.tool.operation": { "type": "string", "minLength": 1, "maxLength": 100, "description": "For example 'gh issue create' or 'git push'." },
+    "px.tool.arguments_summary": { "type": "string", "maxLength": 200, "description": "Operation target only: no personal data, secrets, file contents or request bodies." },
+    "px.action.sensitive": { "type": "boolean" },
+    "px.action.sensitive_rule": { "type": "string", "minLength": 1, "description": "The rule that makes it sensitive, for example 'team rule 1.1'." },
+    "px.approval.id": { "type": "string", "minLength": 1 },
+    "px.approval.by": { "type": "string", "pattern": "^[^@\\s]+$" },
+    "px.approval.time": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$" },
+    "px.result": { "enum": ["executed", "blocked", "error"] },
+    "px.block.reason": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "error.type": { "type": "string", "minLength": 1 }
+  },
+  "allOf": [
+    { "if": { "properties": { "px.action.sensitive": { "const": true } } },
+      "then": { "required": ["px.action.sensitive_rule"] } },
+    { "if": { "properties": { "px.action.sensitive": { "const": true }, "px.result": { "const": "executed" } } },
+      "then": { "required": ["px.approval.id", "px.approval.by", "px.approval.time"] } },
+    { "if": { "properties": { "px.result": { "const": "blocked" } } },
+      "then": { "required": ["px.block.reason"] } },
+    { "if": { "properties": { "px.result": { "const": "error" } } },
+      "then": { "required": ["error.type"] } }
+  ]
+}
