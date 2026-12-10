@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Tests the gitleaks scan scope in security.yml on a synthetic repo built here:
+# Tests the secret scan scope in security.yml on a synthetic repo built here:
 # a key-looking token on an unrelated branch must not fail a pull request, a
 # token the pull request adds must fail it, and the scheduled run (--all) must
 # still find the unrelated one. Tokens are random and generated at run time;
 # nothing key-like is committed to this repo.
 #
-# Usage: GITLEAKS=/path/to/gitleaks bash test/security/gitleaks-range.sh
+# Usage: SCANNER=/path/to/betterleaks bash test/security/secrets-scope.sh
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
-: "${GITLEAKS:?set GITLEAKS to the gitleaks binary}"
+: "${SCANNER:?set SCANNER to the betterleaks binary}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -18,7 +18,7 @@ scan="$work/scan.sh"
 python3 -I -c '
 import sys
 w = open(sys.argv[1]).read()
-body = w.split("        id: gitleaks\n", 1)[1].split("        run: |\n", 1)[1]
+body = w.split("        id: secrets-scan\n", 1)[1].split("        run: |\n", 1)[1]
 lines = []
 for l in body.split("\n"):
     if l.strip() and not l.startswith("          "):
@@ -51,7 +51,7 @@ fail=0
 run_case() { # name expected(pass|leak|error) checkout event base head
   local name=$1 expected=$2 ref=$3 event=$4 b=${5:-} h=${6:-} out code=0 got
   g switch -q "$ref"
-  out=$(cd "$src" && EVENT_NAME=$event BASE_SHA=$b HEAD_SHA=$h GITLEAKS=$GITLEAKS bash "$scan" 2>&1) || code=$?
+  out=$(cd "$src" && EVENT_NAME=$event BASE_SHA=$b HEAD_SHA=$h SCANNER=$SCANNER bash "$scan" 2>&1) || code=$?
   if [ "$code" -eq 0 ]; then got=pass
   elif grep -q "leaks found" <<<"$out"; then got=leak
   else got=error; fi

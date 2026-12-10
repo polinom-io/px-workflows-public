@@ -17,7 +17,7 @@ Polinom.io rules are synced into `.ai/` and edited centrally, not here. Load the
 - `.github/workflows/publish-node.yml`: publish a release tag to GitHub Packages (`packages: write`, only in repos that publish).
 - `.github/workflows/publish-node-dry-run.yml`: the same gates and `pnpm publish --dry-run` for PRs with `packages: read` only; keep its steps in sync with publish-node.yml; `publish-node-dry-run-check.yml` runs it on `test/fixtures/node-monorepo`.
 - `.github/workflows/release.yml`: releases this repo with its own `release-please.yml`; tags are `vX.Y.Z`.
-- `.github/workflows/security.yml`: gitleaks and OSV-Scanner (pinned binaries, sha256-verified); gitleaks scope by event (pull_request: base..head; schedule: --all; else HEAD); `security-check.yml` runs it on this repo and `test/security/gitleaks-range.sh` tests the scope (extracts the step by id).
+- `.github/workflows/security.yml`: Betterleaks (gitleaks successor) and OSV-Scanner (pinned binaries, sha256-verified); secret scan scope by event (pull_request: base..head; schedule: --all; else HEAD); `security-check.yml` runs it on this repo and `test/security/secrets-scope.sh` tests the scope (extracts the step by id).
 - `.github/workflows/pr-standard.yml`: PR title and body against the org PR structure; `pr-standard-check.yml` checks this repo's PRs and tests it with fixtures.
 - `.github/workflows/gitignore-check.yml`: `.gitignore` keeps the secrets block last and stack snippets have no `!` lines; `gitignore-check-test.yml` tests it with fixtures.
 - `.github/workflows/lint.yml`: actionlint, called by `ci.yml`; bump its pinned version and sha256 by hand.
