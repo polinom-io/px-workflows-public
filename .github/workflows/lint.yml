@@ -34,5 +34,14 @@ jobs:
           echo "${SHA256}  ${RUNNER_TEMP}/${asset}" | sha256sum -c -
           tar -xzf "${RUNNER_TEMP}/${asset}" -C "$RUNNER_TEMP" actionlint
 
+      # actionlint lints run: scripts with the shellcheck on PATH (the runner's,
+      # not pinned); record the versions so a finding can be matched to them.
+      - name: Show tool versions
+        run: |
+          echo "bash: ${BASH_VERSION}"
+          if command -v shellcheck >/dev/null; then shellcheck --version | sed -n 's/^version: /shellcheck: /p'
+          else echo "::warning::shellcheck not found; actionlint skips run: script checks"; fi
+          "$RUNNER_TEMP/actionlint" -version | head -1 | sed 's/^/actionlint: /'
+
       - name: Lint workflows
         run: '"$RUNNER_TEMP/actionlint" -color'
