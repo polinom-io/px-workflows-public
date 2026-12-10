@@ -45,8 +45,32 @@ jobs:
       osv-min-cvss: 10.1   # above any CVSS score
       osv-enforce: false
 
+  # The gitleaks scan scope per event, on a synthetic repo with random tokens
+  # (test/security/gitleaks-range.sh); uses the version and sha256 pinned in security.yml.
+  gitleaks-scope:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install gitleaks pinned in security.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(yq '.env.GITLEAKS_VERSION' .github/workflows/security.yml)
+          sha256=$(yq '.env.GITLEAKS_SHA256' .github/workflows/security.yml)
+          asset="gitleaks_${version}_linux_x64.tar.gz"
+          gh release download "v${version}" -R gitleaks/gitleaks -p "$asset" -D "$RUNNER_TEMP"
+          echo "${sha256}  ${RUNNER_TEMP}/${asset}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${asset}" -C "$RUNNER_TEMP" gitleaks
+      - name: Test scan scope
+        run: GITLEAKS="$RUNNER_TEMP/gitleaks" bash test/security/gitleaks-range.sh
+
   assert:
-    needs: [security, osv-detects, osv-threshold]
+    needs: [security, osv-detects, osv-threshold, gitleaks-scope]
     if: always()
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -59,11 +83,11 @@ jobs:
           DETECT_HIGH: ${{ needs.osv-detects.outputs.osv-high }}
           THRESH_FINDINGS: ${{ needs.osv-threshold.outputs.osv-findings }}
           THRESH_HIGH: ${{ needs.osv-threshold.outputs.osv-high }}
-          JOB_RESULTS: ${{ needs.security.result }} ${{ needs.osv-detects.result }} ${{ needs.osv-threshold.result }}
+          JOB_RESULTS: ${{ needs.security.result }} ${{ needs.osv-detects.result }} ${{ needs.osv-threshold.result }} ${{ needs.gitleaks-scope.result }}
         run: |
           fail=0
           check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
-          check "all scan jobs succeed" "$JOB_RESULTS" "success success success"
+          check "all scan jobs succeed" "$JOB_RESULTS" "success success success success"
           check "repo scan skips (no lockfiles)" "$SELF_RESULT" "skipped"
           check "fixture: vulnerabilities found" "$DETECT_RESULT" "found"
           if [ "${DETECT_HIGH:-0}" -gt 0 ]; then echo "ok   fixture: $DETECT_HIGH group(s) at CVSS >= 7"; else echo "::error::fixture: expected findings at CVSS >= 7, got ${DETECT_HIGH:-none}"; fail=1; fi

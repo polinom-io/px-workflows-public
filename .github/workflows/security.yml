@@ -1,4 +1,5 @@
-# Reusable security scans: secrets in the full git history (gitleaks) and known
+# Reusable security scans: secrets in git history (gitleaks; pull requests scan
+# only their own commits, schedules scan every ref) and known
 # vulnerabilities in lockfiles (OSV-Scanner). Job names `secrets` and
 # `dependencies` are stable so callers can make them required checks.
 #
@@ -32,7 +33,7 @@ on:
         type: string
         default: ubuntu-slim
       gitleaks:
-        description: Scan the full git history for secrets
+        description: Scan git history for secrets (pull requests scan only their own commits)
         type: boolean
         default: true
       osv-scan:
@@ -93,8 +94,36 @@ jobs:
           echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${asset}" | sha256sum -c -
           tar -xzf "${RUNNER_TEMP}/${asset}" -C "$RUNNER_TEMP" gitleaks
 
+      # Scope by event, so a key-looking file on an unrelated branch can't fail
+      # other pull requests or main:
+      #   pull_request: only the PR's commits (base..head).
+      #   schedule:     every ref (--all), the weekly net for secrets on any branch.
+      #   other events: the full history of the checked-out ref.
+      # gitleaks-check.sh in test/security extracts this script by step id.
       - name: Scan git history for secrets
-        run: '"$RUNNER_TEMP/gitleaks" git . --redact --no-banner --verbose'
+        id: gitleaks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITLEAKS: ${{ runner.temp }}/gitleaks
+        run: |
+          set -euo pipefail
+          case "$EVENT_NAME" in
+            pull_request)
+              if [ -z "${BASE_SHA:-}" ] || [ -z "${HEAD_SHA:-}" ]; then
+                echo "::error::pull_request event without base or head SHA"; exit 1
+              fi
+              log_opts="${BASE_SHA}..${HEAD_SHA}"
+              echo "Scanning the pull request commits: ${log_opts}" ;;
+            schedule)
+              log_opts="--all"
+              echo "Scanning every ref (scheduled run)" ;;
+            *)
+              log_opts="HEAD"
+              echo "Scanning the full history of the checked-out ref" ;;
+          esac
+          "$GITLEAKS" git . --log-opts="$log_opts" --redact --no-banner --verbose
 
   dependencies:
     if: inputs.osv-scan
