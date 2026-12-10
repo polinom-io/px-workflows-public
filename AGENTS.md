@@ -32,3 +32,5 @@ Polinom.io rules are synced into `.ai/` and edited centrally, not here. Load the
 - Least privilege: top-level `permissions: contents: read`; each job asks only for what it needs.
 - Runners: light jobs (shell checks, aggregators, release-please, scans with pinned binaries) use `ubuntu-slim` (1 vCPU, no Docker, 15-minute limit), as a `runner` input with that default in reusable workflows; build, test and publish jobs stay on `ubuntu-latest`.
 - Secrets are declared explicitly under `workflow_call.secrets`; callers never use `secrets: inherit`.
+- Shell floor: inline `run:` steps and scripts must work on bash 5.2 (`ubuntu-slim` is Ubuntu 24.04, bash 5.2), and their tests run on `ubuntu-slim`, not only locally or on `ubuntu-latest` (a moving label, bash 5.3 today). This repo has no local-only scripts; every `test/**` script also runs in CI on slim.
+- Shellcheck: `lint.yml` runs actionlint with the runner's shellcheck (0.9.0 on `ubuntu-slim`, printed in the log). A newer local shellcheck can report findings CI does not (for example SC2337 from 0.12); fix them anyway.
