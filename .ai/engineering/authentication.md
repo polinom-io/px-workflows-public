@@ -1,4 +1,7 @@
-<!-- Polinom.io shared AI context v1.40.0. Managed centrally; don't edit it here. -->
+---
+px-visibility: public
+---
+<!-- Polinom.io shared AI context v2.0.0. Managed centrally; don't edit it here. -->
 
 # Authentication rules for products
 
