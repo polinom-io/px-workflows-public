@@ -1,10 +1,15 @@
-<!-- Polinom.io shared AI context v1.40.0. Managed centrally; don't edit it here. -->
+---
+px-visibility: public
+---
+<!-- Polinom.io shared AI context v2.0.0. Managed centrally; don't edit it here. -->
 
 # Tech stacks
 
-Before working in a repo, read the stack files present in its `.ai/engineering/tech-stacks/`: the sync copies only the ones matching the repo's `stack-*` topics (see Declaring stacks). Rules in `engineering.md` apply to every stack; these files add only what is specific to one.
+## 1. Scope
 
-## Platforms
+1.1 Before working in a repo, read the stack files present in its `.ai/engineering/tech-stacks/`: the sync copies only the ones matching the repo's `stack-*` topics (see Declaring stacks). Rules in `engineering.md` apply to every stack; these files add only what is specific to one.
+
+## 2. Platforms
 
 | Platform | Read | Where it is used |
 | --- | --- | --- |
@@ -12,11 +17,12 @@ Before working in a repo, read the stack files present in its `.ai/engineering/t
 | Mobile | `flutter.md`; `swift-ios.md` for native iOS; `kotlin-android.md` for native Android | Platform app; px-ds Flutter package; iOS reference architecture repo |
 | Backend | `node-typescript.md` | Platform backend; serverless API showcase repo |
 | Shared tooling | `node-typescript.md` | Lint and format config packages |
+| Python scripts and CI tools | `python.md` | Any repo with Python code or a Python tool in CI |
 | Infrastructure | the repo's own AGENTS.md | Infrastructure and context repos |
 
-## Layers
+## 3. Layers
 
-A stack is a set of layers. **Complementary** layers are used together; a **one-of** layer has a single org choice, and an app never mixes it with an alternative; a **default** layer has an org choice that another option may replace only through a PR to these files that says why.
+3.1 A stack is a set of layers. **Complementary** layers are used together; a **one-of** layer has a single org choice, and an app never mixes it with an alternative; a **default** layer has an org choice that another option may replace only through a PR to these files that says why.
 
 | Platform | Layer | Org choice | Kind | Not used |
 | --- | --- | --- | --- | --- |
@@ -38,33 +44,30 @@ A stack is a set of layers. **Complementary** layers are used together; a **one-
 | Backend | Compute | Serverless on AWS (Node.js + TypeScript) | One-of | — |
 | All | Telemetry | OpenTelemetry (traces, metrics, logs; OTLP export) | Complementary | Vendor SDKs as the primary instrumentation |
 
-A typical web app or site is Astro + React islands + TypeScript + px-ds tokens + Google Analytics 4 + OpenTelemetry. A mobile app is Flutter + BLoC + Drift/SQLCipher + px-ds tokens + Firebase Analytics and Crashlytics. Changing a one-of choice, or adding a layer, needs a PR to these files first.
+3.2 A typical web app or site is Astro + React islands + TypeScript + px-ds tokens + Google Analytics 4 + OpenTelemetry. A mobile app is Flutter + BLoC + Drift/SQLCipher + px-ds tokens + Firebase Analytics and Crashlytics. Changing a one-of choice, or adding a layer, needs a PR to these files first.
 
-## Repo roles
+## 4. Repo roles
 
-1. **Platform monorepos:** web, Flutter app and backend in one repo. Each part follows its stack file; shared code goes in a package, not copied between apps.
-2. **Reference and showcase repos** (iOS reference architecture, serverless API showcase): they define the pattern other projects copy. Keep them minimal, current and fully documented; a change there is a change to the standard.
-3. **Design system (px-ds):** the only source of design tokens for every platform (`web.md`, `flutter.md`).
+4.1 Moved to `architecture.md` section 3.
 
-## Analytics and personal data
+## 5. Analytics and personal data
 
-1. Analytics load only after consent, never send personal data (names, emails, RUT, IDs that identify a person) or health data, and use pseudonymous IDs. Follow `data-and-security.md` where the repo has it; Ley 21.719 applies.
-2. Health products send no analytics events that reveal a condition, treatment or symptom, not even in event names or parameters.
+5.1 Analytics load only after consent, never send personal data (names, emails, RUT, IDs that identify a person) or health data, and use pseudonymous IDs. Follow `data-protection.md` where the repo has it; Ley 21.719 applies.
 
-## Telemetry (OpenTelemetry)
+5.2 Health products send no analytics events that reveal a condition, treatment or symptom, not even in event names or parameters.
 
-Telemetry (how the system behaves) is separate from analytics (what people do); both follow the personal-data rules above.
-1. Instrument with OpenTelemetry APIs and SDKs and export over OTLP, so the telemetry backend can change without touching code. Vendor agents or SDKs only as an exporter or collector, never as the instrumentation API.
-2. Backend first: traces and metrics for every request, with trace context propagated across services (W3C Trace Context). On AWS Lambda, use the OpenTelemetry Lambda layer or ADOT.
-3. Clients (web, Flutter, Android, iOS): use the OpenTelemetry SDK for that language where it is stable enough; check its maturity before adopting it and record the decision in the stack file.
-4. Follow OpenTelemetry semantic conventions for names and attributes. Never put personal data, health data, tokens or request bodies in spans, metrics, logs or attributes; set `service.name` and `deployment.environment` on every service.
+## 6. Telemetry (OpenTelemetry)
 
-## Declaring stacks
+6.1 Moved to `architecture.md` section 8.
 
-Every repo declares its stacks as GitHub topics, one per stack file it uses: `stack-node-typescript`, `stack-web`, `stack-flutter`, `stack-swift-ios`, `stack-kotlin-android`. A monorepo lists every stack it contains. The context sync reads these topics and copies only the matching files, so a repo never loads rules for stacks it doesn't use.
-1. Set the topics when the repo is created, and update them in the same PR that adds or removes a stack (topics are repo settings, changed by a maintainer).
-2. A repo with no `stack-*` topics gets only this index. Repos without application code (infrastructure, context) need none.
+## 7. Declaring stacks
 
-## Adding a stack
+7.1 Every repo declares its stacks as GitHub topics, one per stack file it uses: `stack-node-typescript`, `stack-web`, `stack-flutter`, `stack-swift-ios`, `stack-kotlin-android`, `stack-python`. A monorepo lists every stack it contains. The context sync reads these topics and copies only the matching files, so a repo never loads rules for stacks it doesn't use.
 
-A new language, framework or layer needs its entry here, a file and a `stack-<name>` topic (version pinning, package manager, CI setup, checks, supply chain), agreed in a PR, before the first repo uses it.
+7.2 Set the topics when the repo is created, and update them in the same PR that adds or removes a stack (topics are repo settings, changed by a maintainer).
+
+7.3 A repo with no `stack-*` topics gets only this index. Repos without application code (infrastructure, context) need none.
+
+## 8. Adding a stack
+
+8.1 A new language, framework or layer needs its entry here, a file and a `stack-<name>` topic (version pinning, package manager, CI setup, checks, supply chain), agreed in a PR, before the first repo uses it.
