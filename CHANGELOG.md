@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/polinom-io/px-workflows-public/compare/v0.14.0...v0.15.0) (2026-12-11)
+
+
+### Features
+
+* **ci-flutter:** add reusable Flutter CI workflow ([#62](https://github.com/polinom-io/px-workflows-public/issues/62)) ([ffb5b8f](https://github.com/polinom-io/px-workflows-public/commit/ffb5b8f2d832abe42d3f800252401cee44b76b43))
+
 ## [0.14.0](https://github.com/polinom-io/px-workflows-public/compare/v0.13.0...v0.14.0) (2026-12-10)
 
 
