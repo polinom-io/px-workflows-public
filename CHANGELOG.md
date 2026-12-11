@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/polinom-io/px-workflows-public/compare/v0.15.0...v0.16.0) (2026-12-11)
+
+
+### Features
+
+* **runners:** pin runner images by version ([#66](https://github.com/polinom-io/px-workflows-public/issues/66)) ([9b5222a](https://github.com/polinom-io/px-workflows-public/commit/9b5222a4f92fc1f1a1056818e47d2d52b2094195))
+
 ## [0.15.0](https://github.com/polinom-io/px-workflows-public/compare/v0.14.0...v0.15.0) (2026-12-11)
 
 
