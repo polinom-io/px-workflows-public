@@ -15,6 +15,7 @@ jobs:
 |---|---|
 | [`ci-node.yml`](.github/workflows/ci-node.yml) | pnpm + Node CI: typecheck, lint, test, build (each optional), `pnpm audit --audit-level high`. Skips draft PRs; optional `paths` skips the build on PRs with no relevant change; the caller cancels superseded PR runs (see the file header). In a pnpm workspace, `root-directory` points at the workspace root |
 | [`ci-swift.yml`](.github/workflows/ci-swift.yml) | iOS/Xcode CI built around macOS cost: an ubuntu gate (drafts, `paths`, no schedules, optional swift format lint), then build + unit tests on PRs and build + UI tests on main on one simulator; require `<caller job> / ci` |
+| [`ci-flutter.yml`](.github/workflows/ci-flutter.yml) | Flutter CI: `pub get --enforce-lockfile`, `dart format`, `flutter analyze`, `flutter test --coverage` and an optional line-coverage floor (`coverage-min`), with the Flutter version pinned in `.fvmrc` or pubspec.yaml (`build` job). Git dependencies in private repos are not supported yet; see the file header |
 | [`release-please.yml`](.github/workflows/release-please.yml) | Release PRs and tags with a GitHub App token |
 | [`publish-node.yml`](.github/workflows/publish-node.yml) | Publish a release tag to GitHub Packages after the CI gates, an optional `check-script` and with `access` |
 | [`publish-node-dry-run.yml`](.github/workflows/publish-node-dry-run.yml) | The same gates and `pnpm publish --dry-run` for pull requests, with `packages: read` only |

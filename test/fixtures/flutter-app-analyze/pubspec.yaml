@@ -1,0 +1,12 @@
+name: fixture_app
+description: Synthetic fixture for ci-flutter-check.yml.
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.14.0
+  flutter: 3.50.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
