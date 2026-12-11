@@ -29,6 +29,18 @@ jobs:
 
 Inputs, required permissions and caller examples are in each file's header.
 
+## Runners
+
+Every job runs on a pinned image version, never `ubuntu-latest` or `ubuntu-slim`, which move to a new bash and shellcheck without notice:
+
+| Image | Used by | Shell tools |
+|---|---|---|
+| `ubuntu-24.04` | Light jobs: security, pr-standard, gate, gitignore, lockfiles, docs-numbering, release-please, agent gate, ci-swift's decision job, and every script test in this repo | bash 5.2, shellcheck 0.9.0 (the shell floor) |
+| `ubuntu-26.04` | ci-node, ci-flutter, publish-node, publish-node-dry-run, ci-swift lint | bash 5.3 |
+| `macos-26` | ci-swift build and test | |
+
+Workflows with a `runner` input accept another pinned label. `lint.yml` prints the bash, shellcheck and actionlint versions in each run.
+
 ## Security scans
 
 Call `security.yml` on pull requests, pushes to main and a weekly schedule. It needs no secrets. The job names `secrets` and `dependencies` are stable, so you can make them required checks:
@@ -188,7 +200,7 @@ jobs:
     uses: polinom-io/px-workflows-public/.github/workflows/lockfiles-check.yml@<sha> # vX.Y.Z
 ```
 
-It runs on `ubuntu-slim` and needs bash 4+, jq and yq v4, all preinstalled there. `test/lockfiles/run.sh` tests it against mutated copies of `test/fixtures/lockfiles/valid-monorepo`.
+It runs on `ubuntu-24.04` and needs bash 4+, jq and yq v4, all preinstalled there. `test/lockfiles/run.sh` tests it against mutated copies of `test/fixtures/lockfiles/valid-monorepo`.
 
 The check applies the schema rules with jq, because no JSON Schema validator is preinstalled on the runners. `test/lockfiles/schema-parity.sh` keeps the two in step: every file in `test/fixtures/lockfiles/schema/` is named `valid-*` or `invalid-*`, and both the jq rules and the schema (through `check-jsonschema`, pinned by hash in `test/lockfiles/uv.lock` and installed with `uv sync --locked` in the test job only) must give that verdict. A rule change touches the schema, the jq rules and a fixture in the same PR. The `until` date check is jq-only, since JSON Schema cannot compare with today.
 

@@ -40,7 +40,7 @@
 #     agent:                       # reads untrusted text: read-only + comment only
 #       needs: gate
 #       if: needs.gate.outputs.trusted == 'true'
-#       runs-on: ubuntu-latest
+#       runs-on: ubuntu-26.04
 #       permissions:
 #         contents: read
 #         issues: write            # comment on issues
@@ -56,7 +56,7 @@
 #     apply:                       # any write (push, label, merge) runs here,
 #       needs: [gate, agent]       # after a human approves the environment
 #       if: needs.gate.outputs.trusted == 'true'
-#       runs-on: ubuntu-slim
+#       runs-on: ubuntu-24.04
 #       environment: agent-writes  # protected: required reviewers
 #       permissions:
 #         contents: write
@@ -79,9 +79,9 @@ on:
         type: string
         default: write
       runner:
-        description: Runner label. ubuntu-slim (1 vCPU, no Docker, 15-minute job limit) is cheapest
+        description: Runner label. Pin an image version, never -latest or -slim; default ubuntu-24.04 (bash 5.2, the shell floor)
         type: string
-        default: ubuntu-slim
+        default: ubuntu-24.04
     outputs:
       trusted:
         description: "'true' when the event author may start the agent, otherwise 'false'"

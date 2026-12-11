@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   script:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -41,7 +41,7 @@ jobs:
         run: bash test/lockfiles/run.sh
 
   schema-parity:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -83,7 +83,7 @@ jobs:
   assert:
     needs: [script, schema-parity, t-valid, t-no-config]
     if: always()
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:

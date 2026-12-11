@@ -27,6 +27,10 @@ name: publish-node
 on:
   workflow_call:
     inputs:
+      runner:
+        description: Runner label. Pin an image version, never -latest or -slim
+        type: string
+        default: ubuntu-26.04
       tag:
         description: Release tag to publish (vX.Y.Z); must match package.json version
         type: string
@@ -72,7 +76,7 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
