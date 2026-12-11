@@ -13,6 +13,7 @@ Polinom.io rules are synced into `.ai/` and edited centrally, not here. Load the
 ## Architecture
 - `.github/workflows/ci-node.yml`: pnpm install, typecheck, lint, test, build, `pnpm audit`; skips drafts and, with `paths`, PRs that change nothing relevant (cost pattern for future CI on expensive runners); `ci-node-check.yml` tests those decisions.
 - `.github/workflows/ci-swift.yml`: iOS/Xcode CI on macOS (10x minutes): ubuntu `gate` (drafts, `paths`, schedule, swift format lint) before one macOS `build-test` job; PRs run unit tests, main runs UI tests; `ci` is the required check; `ci-swift-check.yml` tests the decisions without macOS.
+- `.github/workflows/ci-flutter.yml`: Flutter format, analyze, test and a line-coverage floor; version from `.fvmrc` or pubspec `environment.flutter` (exact only); `enforce: false` turns failures into outputs for tests; `ci-flutter-check.yml` runs it on `test/fixtures/flutter-app*` (pass, pubspec version, format, analyze, coverage below the floor).
 - `.github/workflows/release-please.yml`: release PR and tag with a GitHub App token; read-only GITHUB_TOKEN.
 - `.github/workflows/publish-node.yml`: publish a release tag to GitHub Packages (`packages: write`, only in repos that publish).
 - `.github/workflows/publish-node-dry-run.yml`: the same gates and `pnpm publish --dry-run` for PRs with `packages: read` only; keep its steps in sync with publish-node.yml; `publish-node-dry-run-check.yml` runs it on `test/fixtures/node-monorepo`.

@@ -1,0 +1,104 @@
+# Tests ci-flutter.yml on the fixture apps in test/fixtures/flutter-app*, with
+# enforce: false so every check runs and reports without failing; the assert
+# job checks each outcome so the run stays green. Each call really installs
+# Flutter from the fixture's .fvmrc and runs pub get with the committed lock.
+name: ci-flutter-check
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ci-flutter.yml
+      - .github/workflows/ci-flutter-check.yml
+      - test/fixtures/flutter-app*/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ci-flutter.yml
+      - .github/workflows/ci-flutter-check.yml
+      - test/fixtures/flutter-app*/**
+
+permissions:
+  contents: read
+
+jobs:
+  t-pass:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-flutter.yml
+    with:
+      working-directory: test/fixtures/flutter-app
+      coverage-min: 80
+      enforce: false
+
+  t-pubspec-version:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-flutter.yml
+    with:
+      working-directory: test/fixtures/flutter-app
+      flutter-version-file: pubspec.yaml
+      test-paths: test/price_test.dart
+      enforce: false
+
+  t-format:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-flutter.yml
+    with:
+      working-directory: test/fixtures/flutter-app-format
+      enforce: false
+
+  t-analyze:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-flutter.yml
+    with:
+      working-directory: test/fixtures/flutter-app-analyze
+      enforce: false
+
+  t-coverage-low:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-flutter.yml
+    with:
+      working-directory: test/fixtures/flutter-app
+      test-paths: test/partial_test.dart
+      coverage-min: 80
+      enforce: false
+
+  assert:
+    needs: [t-pass, t-pubspec-version, t-format, t-analyze, t-coverage-low]
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Assert outcomes
+        env:
+          JOBS: >-
+            ${{ needs.t-pass.result }} ${{ needs.t-pubspec-version.result }}
+            ${{ needs.t-format.result }} ${{ needs.t-analyze.result }}
+            ${{ needs.t-coverage-low.result }}
+          PASS: >-
+            ${{ needs.t-pass.outputs.format }} ${{ needs.t-pass.outputs.analyze }}
+            ${{ needs.t-pass.outputs.test }} ${{ needs.t-pass.outputs.coverage }}
+          PASS_COV: ${{ needs.t-pass.outputs.line-coverage }}
+          PUBSPEC: >-
+            ${{ needs.t-pubspec-version.outputs.format }} ${{ needs.t-pubspec-version.outputs.analyze }}
+            ${{ needs.t-pubspec-version.outputs.test }} ${{ needs.t-pubspec-version.outputs.coverage }}
+          FORMAT: ${{ needs.t-format.outputs.format }} ${{ needs.t-format.outputs.analyze }}
+          ANALYZE: ${{ needs.t-analyze.outputs.format }} ${{ needs.t-analyze.outputs.analyze }}
+          LOW: ${{ needs.t-coverage-low.outputs.test }} ${{ needs.t-coverage-low.outputs.coverage }}
+          LOW_COV: ${{ needs.t-coverage-low.outputs.line-coverage }}
+        run: |
+          fail=0
+          check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
+          check "all test jobs succeed" "$JOBS" "success success success success success"
+          check "valid app: format analyze test coverage" "$PASS" "success success success success"
+          check "valid app: full line coverage" "$PASS_COV" "100.0"
+          check "version from pubspec.yaml" "$PUBSPEC" "success success success success"
+          check "unformatted code: format fails, analyze passes" "$FORMAT" "failure success"
+          check "type error: format passes, analyze fails" "$ANALYZE" "success failure"
+          check "coverage below floor: tests pass, floor fails" "$LOW" "success failure"
+          check "coverage below floor: measured value" "$LOW_COV" "50.0"
+          exit "$fail"

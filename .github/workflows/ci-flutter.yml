@@ -1,0 +1,183 @@
+# Reusable CI for a Flutter app: format, analyze, test and a line-coverage floor.
+#
+# Needs in the caller repo, in `working-directory`: `pubspec.yaml`, a committed
+# `pubspec.lock` (`flutter pub get --enforce-lockfile` fails when it is stale)
+# and the pinned Flutter version in `flutter-version-file`: a `.fvmrc`
+# (`{"flutter": "3.x.y"}`) or a pubspec.yaml whose `environment.flutter` is an
+# exact version. Ranges, channels and a missing value fail, so CI always runs
+# the version the repo pins. Paths are relative to `working-directory`.
+#
+# Not covered: integration tests on simulators or emulators, iOS or Android
+# builds, and signing. Coverage files and logs are never uploaded.
+#
+# Git dependencies (`git:` in pubspec.yaml, for example a package on a release
+# tag): `flutter pub get` clones them over HTTPS with no credentials, so a
+# package in a public repo works as is. A package in a private repo needs a
+# token with read access to it, which this workflow does not take yet: the
+# caller's GITHUB_TOKEN only reads the caller's own repo. Open an issue here to
+# add a secret input (a GitHub App installation token, read-only) before using
+# one.
+#
+# Caller example (pin this workflow by full commit SHA):
+#
+#   on:
+#     pull_request:
+#     push:
+#       branches: [main]
+#   permissions:
+#     contents: read
+#   jobs:
+#     build:
+#       permissions:
+#         contents: read
+#       uses: polinom-io/px-workflows-public/.github/workflows/ci-flutter.yml@<sha> # vX.Y.Z
+#       with:
+#         working-directory: apps/mobile
+#         flutter-version-file: .fvmrc
+#         coverage-min: 80
+#     ci:
+#       needs: [build]
+#       ...   # the gate.yml caller; see the README "CI gate" section
+name: ci-flutter
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory holding pubspec.yaml, relative to the repo root
+        type: string
+        default: .
+      flutter-version-file:
+        description: >-
+          `.fvmrc` or pubspec.yaml holding the exact Flutter version, relative
+          to working-directory
+        type: string
+        default: .fvmrc
+      test-paths:
+        description: Space-separated test files or folders passed to `flutter test`
+        type: string
+        default: test
+      coverage-min:
+        description: Line-coverage floor in percent over coverage/lcov.info (0 = no floor)
+        type: number
+        default: 0
+      runner:
+        description: Runner label
+        type: string
+        default: ubuntu-latest
+      timeout-minutes:
+        description: Job timeout
+        type: number
+        default: 20
+      enforce:
+        description: >-
+          Fail the job on a format, analyze, test or coverage failure. false is
+          for this repo's tests: every check runs and the outcomes are outputs
+        type: boolean
+        default: true
+    outputs:
+      format:
+        description: Outcome of the format check (success, failure or skipped)
+        value: ${{ jobs.build.outputs.format }}
+      analyze:
+        description: Outcome of flutter analyze
+        value: ${{ jobs.build.outputs.analyze }}
+      test:
+        description: Outcome of flutter test
+        value: ${{ jobs.build.outputs.test }}
+      coverage:
+        description: Outcome of the coverage floor check
+        value: ${{ jobs.build.outputs.coverage }}
+      line-coverage:
+        description: Measured line coverage in percent, one decimal
+        value: ${{ jobs.build.outputs.line-coverage }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    outputs:
+      format: ${{ steps.format.outcome }}
+      analyze: ${{ steps.analyze.outcome }}
+      test: ${{ steps.test.outcome }}
+      coverage: ${{ steps.coverage.outcome }}
+      line-coverage: ${{ steps.coverage.outputs.percent }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve Flutter version
+        id: version
+        env:
+          VERSION_FILE: ${{ inputs.flutter-version-file }}
+        run: |
+          if [ ! -f "$VERSION_FILE" ]; then
+            echo "::error::flutter-version-file not found: $VERSION_FILE"; exit 1
+          fi
+          case "$VERSION_FILE" in
+            *.fvmrc) version=$(jq -r '.flutter // empty' "$VERSION_FILE") ;;
+            *.yaml|*.yml) version=$(yq -r '.environment.flutter // ""' "$VERSION_FILE") ;;
+            *) echo "::error::flutter-version-file must be a .fvmrc or pubspec.yaml: $VERSION_FILE"; exit 1 ;;
+          esac
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$VERSION_FILE does not pin an exact Flutter version (got '${version}')"; exit 1
+          fi
+          echo "Flutter $version from $VERSION_FILE"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.version.outputs.version }}
+          channel: stable
+          cache: false
+
+      - name: Install dependencies (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Format
+        id: format
+        continue-on-error: ${{ !inputs.enforce }}
+        run: |
+          dirs=()
+          for d in lib test integration_test; do [ -d "$d" ] && dirs+=("$d"); done
+          if [ "${#dirs[@]}" -eq 0 ]; then echo "No lib, test or integration_test folder."; exit 0; fi
+          dart format --output=none --set-exit-if-changed "${dirs[@]}"
+
+      - name: Analyze
+        id: analyze
+        continue-on-error: ${{ !inputs.enforce }}
+        run: flutter analyze
+
+      - name: Test
+        id: test
+        continue-on-error: ${{ !inputs.enforce }}
+        env:
+          TEST_PATHS: ${{ inputs.test-paths }}
+        run: |
+          read -ra paths <<< "$TEST_PATHS"
+          flutter test --coverage "${paths[@]}"
+
+      - name: Coverage floor
+        id: coverage
+        if: ${{ steps.test.outcome == 'success' }}
+        continue-on-error: ${{ !inputs.enforce }}
+        env:
+          MIN: ${{ inputs.coverage-min }}
+        run: |
+          if [ ! -f coverage/lcov.info ]; then echo "::error::coverage/lcov.info not found"; exit 1; fi
+          read -r hit found < <(awk -F: '/^LH:/{h+=$2} /^LF:/{f+=$2} END{print h+0, f+0}' coverage/lcov.info)
+          percent=$(awk -v h="$hit" -v f="$found" 'BEGIN{printf "%.1f", f ? 100*h/f : 0}')
+          echo "percent=$percent" >> "$GITHUB_OUTPUT"
+          echo "Line coverage: $percent% ($hit of $found lines); floor: $MIN%"
+          if awk -v p="$percent" -v m="$MIN" 'BEGIN{exit !(p+0 < m+0)}'; then
+            echo "::error::Line coverage $percent% is below the floor of $MIN%"; exit 1
+          fi
