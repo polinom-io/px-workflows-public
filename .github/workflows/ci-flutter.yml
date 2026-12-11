@@ -64,7 +64,7 @@ on:
       runner:
         description: Runner label
         type: string
-        default: ubuntu-latest
+        default: ubuntu-26.04
       timeout-minutes:
         description: Job timeout
         type: number

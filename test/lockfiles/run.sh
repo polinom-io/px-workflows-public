@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests the script of lockfiles-check.yml (step id `check`): copies the valid fixture, applies one
 # change per case and checks the exit code and the expected problem line.
-# Needs bash 4+, jq and yq v4 (as on the ubuntu-slim runner).
+# Needs bash 4+, jq and yq v4 (as on the ubuntu-24.04 runner).
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

@@ -86,7 +86,7 @@ jobs:
   assert:
     needs: [t-all-success, t-failure, t-cancelled, t-skipped, t-skipped-allowed, t-allow-unknown, t-empty, t-not-json]
     if: always()
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:

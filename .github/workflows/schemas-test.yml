@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   agent-action-log:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read

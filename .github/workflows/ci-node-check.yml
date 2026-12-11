@@ -85,7 +85,7 @@ jobs:
   assert:
     needs: [t-draft, t-docs-only, t-code-change, t-no-paths, t-monorepo]
     if: always()
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:

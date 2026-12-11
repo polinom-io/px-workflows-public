@@ -56,6 +56,10 @@ name: ci-node
 on:
   workflow_call:
     inputs:
+      runner:
+        description: Runner label. Pin an image version, never -latest or -slim
+        type: string
+        default: ubuntu-26.04
       typecheck-script:
         description: package.json script for type checking ("" to skip)
         type: string
@@ -124,7 +128,7 @@ jobs:
   ci:
     # Draft PRs skip the whole job, so no runner minutes are spent.
     if: github.event.pull_request.draft != true && !inputs.test-draft
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read

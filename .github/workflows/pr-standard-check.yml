@@ -13,7 +13,7 @@ permissions:
 jobs:
   # schemas/pr-standard.json and the RULES block in pr-standard.yml must match.
   rules-parity:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -131,7 +131,7 @@ jobs:
   assert:
     needs: [t-valid, t-unfilled-template, t-old-headings, t-bad-titles, t-human-on-bot-branch, t-bot]
     if: always()
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:

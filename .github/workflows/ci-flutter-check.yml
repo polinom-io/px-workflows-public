@@ -69,7 +69,7 @@ jobs:
   assert:
     needs: [t-pass, t-pubspec-version, t-format, t-analyze, t-coverage-low]
     if: always()
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:

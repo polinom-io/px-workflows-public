@@ -27,6 +27,10 @@ name: publish-node-dry-run
 on:
   workflow_call:
     inputs:
+      runner:
+        description: Runner label. Pin an image version, never -latest or -slim
+        type: string
+        default: ubuntu-26.04
       working-directory:
         description: Directory of the package to publish, relative to the repo root
         type: string
@@ -68,7 +72,7 @@ permissions:
 
 jobs:
   dry-run:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: read

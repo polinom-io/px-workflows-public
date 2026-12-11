@@ -138,8 +138,8 @@ permissions:
 jobs:
   gate:
     if: github.event.pull_request.draft != true && !inputs.test-draft
-    # ubuntu-slim has no swift toolchain: lint runs need ubuntu-latest.
-    runs-on: ${{ (inputs.lint && !inputs.test-mode) && 'ubuntu-latest' || 'ubuntu-slim' }}
+    # Lint needs the swift toolchain of the full ubuntu-26.04 image; the decision alone runs on ubuntu-24.04.
+    runs-on: ${{ (inputs.lint && !inputs.test-mode) && 'ubuntu-26.04' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -282,7 +282,7 @@ jobs:
   ci:
     needs: [gate, build-test]
     if: always()
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:

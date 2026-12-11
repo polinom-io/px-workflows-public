@@ -36,9 +36,9 @@ on:
         type: string
         default: .lockfiles.json
       runner:
-        description: Runner label. ubuntu-slim (1 vCPU, no Docker, 15-minute job limit) is cheapest; it has jq and yq
+        description: Runner label. Pin an image version, never -latest or -slim; default ubuntu-24.04 (bash 5.2, the shell floor); it has jq and yq
         type: string
-        default: ubuntu-slim
+        default: ubuntu-24.04
       enforce:
         description: Fail the job when the check fails. false only reports, for this repo's tests
         type: boolean

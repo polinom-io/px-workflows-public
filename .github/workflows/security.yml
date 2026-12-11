@@ -32,9 +32,9 @@ on:
   workflow_call:
     inputs:
       runner:
-        description: Runner label. ubuntu-slim (1 vCPU, no Docker, 15-minute job limit) is cheapest; override if a job needs more
+        description: Runner label. Pin an image version, never -latest or -slim; default ubuntu-24.04 (bash 5.2, the shell floor); override if a job needs more
         type: string
-        default: ubuntu-slim
+        default: ubuntu-24.04
       gitleaks:
         description: Scan git history for secrets with Betterleaks (pull requests scan only their own commits); name kept for compatibility
         type: boolean
