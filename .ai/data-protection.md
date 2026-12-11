@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.0.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.1.0. Managed centrally; don't edit it here. -->
 
 # Data protection rules for AI use
 

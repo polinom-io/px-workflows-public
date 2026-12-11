@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.0.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.1.0. Managed centrally; don't edit it here. -->
 
 # AI agents
 
@@ -73,7 +73,7 @@ px-visibility: public
 
 ## 8. Action log
 
-8.1 Every agent and harness emits one event per tool call, valid against `scripts/agent-action-log.schema.json` (OpenTelemetry GenAI attribute names where they exist), including blocked and failed calls.
+8.1 Every agent and harness emits one event per tool call, valid against the action log schema pinned at `https://raw.githubusercontent.com/polinom-io/px-workflows-public/v0.14.0/schemas/agent-action-log.schema.json` (OpenTelemetry GenAI attribute names where they exist), including blocked and failed calls.
 
 8.2 A sensitive action (`global.md` 2.7 and the team's additions) is logged with the approval id, who approved and when; without them it is blocked.
 

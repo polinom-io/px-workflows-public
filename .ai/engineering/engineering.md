@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.0.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.1.0. Managed centrally; don't edit it here. -->
 
 # Engineering standards
 
@@ -85,9 +85,11 @@ px-visibility: public
 
 2.4 One logical change per PR. If the title needs "and", split it.
 
-2.5 The PR body follows the org pull request template: `## Summary`, `## Test plan` (never empty; say what was not tested), `## Checklist` with every item, and `## After merge` when someone must act manually, then `Refs #N` / `Closes #N` when an issue tracks the work. Tick a checklist item only when true and link its evidence when one exists (CI run, scan, screenshot); mark one that doesn't apply "n/a" with a reason. `gh pr create --body` skips the template: fetch it first (`gh api repos/polinom-io/.github/contents/.github/pull_request_template.md`) and copy its sections and checklist items word for word; the pr-standard check matches the exact item text. Write the body to a file and pass `--body-file` (gh api: `-F body=@<file>`); on laptops set up with the shared Polinom.io AI context, a Claude Code hook runs the pr-standard checks first and blocks a non-compliant title or body. Where that hook is not installed (cloud sessions, other agents), run the same checks yourself before creating or editing the PR: `title_problems()` and `body_problems()` from the shared context's `scripts/hooks/check-pr-standard.py` must both return nothing. Bots (release-please, context sync, Dependabot) are exempt.
+2.5 The PR body follows the org pull request template: `## Summary`, `## Test plan` (never empty; say what was not tested), `## Checklist` with every item, and the optional `## After merge` (when someone must act manually), `## Notes` and `## Not in this PR`, then `Refs #N` / `Closes #N` when an issue tracks the work. Tick a checklist item only when true and link its evidence when one exists (CI run, scan, screenshot); mark one that doesn't apply "n/a" with a reason. `gh pr create --body` skips the template: fetch it first (`gh api repos/polinom-io/.github/contents/.github/pull_request_template.md`) and copy its sections and checklist items word for word; the pr-standard check matches each item by keyword. Write the body to a file and pass `--body-file` (gh api: `-F body=@<file>`); on laptops set up with the shared Polinom.io AI context, a Claude Code hook runs the pr-standard checks first and blocks a non-compliant title or body. Where that hook is not installed (cloud sessions, other agents), run the same checks yourself before creating or editing the PR: `title_problems()` and `body_problems()` from the shared context's `scripts/hooks/check-pr-standard.py` must both return nothing. Bots (release-please, context sync, Dependabot) are exempt.
 
 2.6 Build every link in a PR, issue or message from `git remote -v`, `gh` output or verified IDs, never from names seen in the chat.
+
+2.7 The checked rules (types, title pattern and length, required and optional sections, checklist keywords and messages) live in one file, px-workflows-public `schemas/pr-standard.json`; the `pr-standard / check` workflow and the laptop hook (a pinned copy in `scripts/hooks/pr-standard.json`) both read it. Change a rule there, never in this file or the hook.
 
 ## 3. Branches
 
@@ -206,6 +208,10 @@ px-visibility: public
 9.7 `ci / gate`: every repo's CI ends with a job `ci` that calls the shared `gate.yml` with `needs` on all its quality jobs, `if: always()`, `permissions: contents: read` and `results: ${{ toJSON(needs) }}`; the calling workflow has no `paths` filter. The gate fails on a failed or cancelled job, a skipped job not listed in `allow-skipped`, or an `allow-skipped` entry that is not in `needs`. Use `allow-skipped` only for deliberate skips (ci-node on draft PRs); the shared workflows' README "CI gate" section is the reference. What the gate covers is the repo's choice (lint, typecheck, test, build, `gitignore / check` where there is a `.gitignore`); when a job is added or renamed, add it to the gate's `needs` in the same PR.
 
 9.8 Repo standard: every repo has the elements defined in `polinom-io/.github` and the repo templates (README, CODEOWNERS, SECURITY, PR template, `.gitignore`, and the security, pr-standard and gate callers). The templates and onboarding set them up; a px-infra check verifies every repo against the same list.
+
+9.9 Local pre-push hook: every repo keeps a `pre-push` hook in `.githooks/`, enabled with `git config core.hooksPath .githooks` by the repo's setup step, that runs the repo's single lint entry point (`scripts/lint.sh` or the stack's lint target), the same one CI calls, with tool versions pinned to CI's (changed files when the tool supports it, under about 30 seconds; no tests or builds). It saves runner time and never replaces a required check: CI stays the gate, and `--no-verify` is only for a push the owner asks for.
+
+9.10 Jobs that run the repo's scripts pin the runner image (for example `ubuntu-26.04`), never `ubuntu-latest`, which moves silently to a new bash and shellcheck; the repo states in its README which runner runs its scripts.
 
 ## 10. Human setup steps
 

@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.0.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.1.0. Managed centrally; don't edit it here. -->
 
 # Coding standards
 
@@ -26,6 +26,8 @@ px-visibility: public
 3.3 Every package ecosystem in a repo has its lockfile committed on the default branch, libraries and published packages included. A PR that changes dependencies updates the lockfile, and CI installs in frozen mode so a stale lockfile fails the build. Dependabot covers every ecosystem, each pointing to its directory.
 
 3.4 Every repo with a lockfile keeps a `.lockfiles.json` manifest at its root, valid against `schemas/lockfiles.schema.json` in px-workflows-public: one unit per lockfile, with its root, package manager, frozen install command and Dependabot update; manifests that need no lockfile (fixtures, examples) go in `ignore`. CI calls px-workflows-public `lockfiles-check.yml`, pinned by full SHA, so a manifest without its lockfile, a lockfile without its unit or a missing Dependabot entry fails the PR. A PR that adds, moves or removes a package fixes the manifest in the same PR.
+
+3.5 Shell scripts run with one pinned bash `major.minor` per repo, stored in a root `.bash-version`; every script sources the repo's guard right after `set -euo pipefail`, which exits 2 with a clear message when the running bash differs (macOS `/bin/bash` is 3.2). Bootstrap scripts that run before that bash exists are exempt and listed in the repo's test that checks every script has the guard.
 
 ## 4. Input and data
 
