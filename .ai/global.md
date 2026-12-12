@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.2.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.3.0. Managed centrally; don't edit it here. -->
 
 # Polinom.io — global defaults
 
@@ -17,7 +17,7 @@ px-visibility: public
 
 2.3 **Currency and locale:** CLP; dates as YYYY-MM-DD in files, DD-MM-YYYY in Spanish customer text.
 
-2.4 **Commits:** Conventional Commits; the PR title becomes the squash commit (see context/engineering/engineering.md).
+2.4 **Commits:** Conventional Commits; the PR title becomes the squash commit (see context/engineering/engineering.md). Agents end every commit, PR body and GitHub comment they write with the lines `Agent: <harness>/<model>`, `Agent-Session: <link or id, or none>` and `Autonomy: <level>` (context/engineering/ai-agents.md section 10); drafts made in chat carry them too.
 
 2.5 **Secrets:** never read, print or commit `.env*`, keys or tokens. Point to where a secret lives; don't copy it.
 

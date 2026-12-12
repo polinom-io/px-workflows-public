@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""check-pr-standard.py — Claude Code PreToolUse hook (Bash) installed by
+scripts/setup-ai-context.sh. Runs the org `pr-standard / check` rules on a pull
+request's title and body before `gh pr create`, `gh pr edit` or `gh api .../pulls`
+sends them, so an agent fixes them locally instead of failing CI.
+
+Rules and messages come from pr-standard.json beside this script: a copy of
+polinom-io/px-workflows-public schemas/pr-standard.json at the tag in PR_STANDARD_REF,
+the same file the pr-standard / check workflow uses, so the hook and CI report the
+same text. To update, copy the file from a newer tag and bump PR_STANDARD_REF.
+The body must come from a file
+(--body-file / -F <file>, or -F body=@<file> for gh api) so it can be read here.
+The path may use ~, $VAR or ${VAR} (from the environment or assigned earlier in the
+same command); relative paths resolve against the session's cwd.
+
+A guardrail, not a security boundary: CI stays the real check.
+Exit 2 blocks the tool call and shows stderr to the agent; exit 0 allows it.
+"""
+import json
+import os
+import re
+import shlex
+import sys
+
+TEMPLATE = "gh api repos/polinom-io/.github/contents/.github/pull_request_template.md --jq .content | base64 -d"
+PR_STANDARD_REF = "polinom-io/px-workflows-public@v0.16.0 (5df1db95774f1899967f0b83e7e049f43c534269)"
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pr-standard.json"), encoding="utf-8") as _f:
+    STANDARD = json.load(_f)
+TITLE, BODY, MESSAGES = STANDARD["title"], STANDARD["body"], STANDARD["messages"]
+TYPES = "|".join(TITLE["types"])
+TITLE_PATTERN = TITLE["pattern"].replace("{types}", TYPES)
+
+
+def title_problems(title):
+    problems = []
+    if not re.fullmatch(TITLE_PATTERN, title):
+        problems.append(MESSAGES["title_format"].format(types=", ".join(TITLE["types"])))
+    if len(title) > TITLE["max_length"]:
+        problems.append(MESSAGES["title_length"].format(length=len(title), max_length=TITLE["max_length"]))
+    return problems
+
+
+def body_problems(body):
+    text = re.sub(r"<!--.*?-->", "", body, flags=re.S) if BODY["strip_html_comments"] else body
+    sections, current = {}, None
+    for line in text.split("\n"):
+        m = re.match(r"^##\s+(.+?)\s*$", line)
+        if m:
+            current = m.group(1).strip().lower()
+            sections.setdefault(current, [])
+        elif current is not None:
+            sections[current].append(line)
+    problems = []
+    for name in BODY["required_sections"]:
+        key = name.lower()
+        if key not in sections:
+            problems.append(MESSAGES["section_missing"].format(name=name))
+        elif not "\n".join(sections[key]).strip():
+            problems.append(MESSAGES["section_empty"].format(name=name))
+    items = [l.lower() for l in sections.get("checklist", []) if re.match(BODY["checklist_item_pattern"], l)]
+    for entry in BODY["checklist_keywords"]:
+        if not any(entry["keyword"] in l for l in items):
+            problems.append(MESSAGES["checklist_missing"].format(label=entry["label"]))
+    return problems
+
+
+ASSIGNMENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.S)
+VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
+
+
+def resolve_path(path, shell):
+    """Expand ~, $VAR and ${VAR} the way the shell will, and anchor relative paths to its cwd.
+
+    shell = {"vars": assignments made earlier in the command, "cwd": the session's cwd}.
+    Returns (path, None), or (None, problem) when a variable has no value here.
+    """
+    unset = []
+
+    def value(m):
+        name = m.group(1) or m.group(2)
+        if name in shell["vars"]:
+            return shell["vars"][name]
+        if name in os.environ:
+            return os.environ[name]
+        unset.append(name)
+        return m.group(0)
+
+    expanded = VARIABLE.sub(value, path)
+    if unset:
+        return None, (f"Body file path {path} uses ${unset[0]}, which this hook can't see; "
+                      "assign it in the same command or pass the full path")
+    expanded = os.path.expanduser(expanded)
+    if not os.path.isabs(expanded) and shell["cwd"]:
+        expanded = os.path.join(shell["cwd"], expanded)
+    return expanded, None
+
+
+def read_file(path, shell):
+    resolved, err = resolve_path(path, shell)
+    if err:
+        return None, err
+    try:
+        with open(resolved, encoding="utf-8") as f:
+            return f.read(), None
+    except OSError as e:
+        return None, (f"Cannot read body file {resolved}: {e.strerror}. The hook runs before the "
+                      "command, so write the file in an earlier command")
+
+
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+
+
+def strip_heredocs(command):
+    """Drop heredoc bodies and join the remaining lines with ';' so each line is its own command."""
+    kept, pending = [], []
+    for line in command.split("\n"):
+        if pending:
+            if line.strip() == pending[0]:
+                pending.pop(0)
+            continue
+        kept.append(HEREDOC.sub("", line))
+        pending = [m.group(2) for m in HEREDOC.finditer(line)]
+    joined = re.sub(r"\\\n", " ", "\n".join(kept))  # backslash line continuations
+    return " ; ".join(l for l in joined.split("\n") if l.strip())
+
+
+def segments(command):
+    """Split a shell command into simple commands (tokens), or None if it can't be parsed."""
+    try:
+        lexer = shlex.shlex(strip_heredocs(command), posix=True, punctuation_chars=";&|")
+        lexer.whitespace_split = True
+        lexer.commenters = ""  # '#' in ${#var} or a URL must not hide the rest of the command
+        tokens = list(lexer)
+    except ValueError:
+        return None
+    out, cur = [], []
+    for t in tokens:
+        if t and set(t) <= set(";&|"):
+            if cur:
+                out.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    if cur:
+        out.append(cur)
+    return out
+
+
+def flag_value(args, i):
+    """Value of the flag at args[i], supporting --flag value and --flag=value."""
+    if "=" in args[i] and args[i].startswith("--"):
+        return args[i].split("=", 1)[1], i
+    return (args[i + 1], i + 1) if i + 1 < len(args) else (None, i)
+
+
+def check_pr_cli(args, create, shell):
+    """args: tokens after `gh pr create|edit`."""
+    problems, title, body_file, inline = [], None, None, False
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("--title", "-t") or a.startswith("--title="):
+            title, i = flag_value(args, i)
+        elif a in ("--body-file", "-F") or a.startswith("--body-file="):
+            body_file, i = flag_value(args, i)
+        elif a in ("--body", "-b") or a.startswith("--body="):
+            inline = True
+            _, i = flag_value(args, i)
+        elif create and a in ("--fill", "-f", "--fill-first", "--fill-verbose"):
+            problems.append(f"{a} builds the PR from commits and skips the org template; pass --title and --body-file")
+        i += 1
+    return finish(problems, title, body_file, inline, create, shell)
+
+
+def check_api(args, shell):
+    """args: tokens after `gh api`; only pull request endpoints are checked."""
+    if not any(re.search(r"(^|/)pulls(/\d+)?$", a) for a in args if not a.startswith("-")):
+        return []
+    method = "GET"
+    fields = {}
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-X", "--method") and i + 1 < len(args):
+            method = args[i + 1].upper(); i += 1
+        elif a in ("-f", "--raw-field", "-F", "--field") and i + 1 < len(args):
+            k, _, v = args[i + 1].partition("=")
+            fields[k] = (a in ("-F", "--field"), v); i += 1
+        i += 1
+    if method not in ("POST", "PATCH"):
+        return []
+    create = method == "POST"
+    title = fields["title"][1] if "title" in fields else None
+    body_file, inline = None, False
+    if "body" in fields:
+        typed, v = fields["body"]
+        if typed and v.startswith("@"):
+            body_file = v[1:]
+        else:
+            inline = True
+    return finish([], title, body_file, inline, create, shell)
+
+
+def finish(problems, title, body_file, inline, create, shell):
+    if title is not None:
+        problems += title_problems(title)
+    elif create:
+        problems.append("No title given; pass --title (gh api: -f title=...)")
+    if inline:
+        problems.append("Inline body can't be checked; write it to a file and pass --body-file <file> (gh api: -F body=@<file>)")
+    elif body_file is not None:
+        body, err = read_file(body_file, shell)
+        problems += [err] if err else body_problems(body)
+    elif create:
+        problems.append("No body given; write it to a file and pass --body-file <file>")
+    return problems
+
+
+def main():
+    try:
+        event = json.load(sys.stdin)
+        command = event.get("tool_input", {}).get("command", "")
+        cwd = event.get("cwd") or ""
+    except (ValueError, AttributeError):
+        return 0
+    if not re.search(r"\bgh\s+(pr\s+(create|edit)|api\b.*pulls)", command):
+        return 0
+    segs = segments(command)
+    if segs is None:
+        problems = ["Command can't be parsed (heredoc or $(...) body?); write the body to a file and pass --body-file <file>"]
+    else:
+        problems, checked = [], False
+        shell = {"vars": {}, "cwd": cwd}
+        for s in segs:
+            # Leading NAME=value words: a bare assignment (B=...; gh ...) or a per-command prefix.
+            while s and ASSIGNMENT.match(s[0]):
+                name, val = ASSIGNMENT.match(s[0]).groups()
+                resolved, err = resolve_path(val, {"vars": shell["vars"], "cwd": ""})
+                shell["vars"][name] = resolved if resolved is not None else val
+                s = s[1:]
+            if s[:3] in (["gh", "pr", "create"], ["gh", "pr", "edit"]):
+                problems += check_pr_cli(s[3:], s[2] == "create", shell)
+                checked = True
+            elif s[:2] == ["gh", "api"]:
+                problems += check_api(s[2:], shell)
+                checked = True
+        # Fail closed: a PR command the parser did not reach (xargs, eval, sh -c ...) is not let through.
+        if not checked and re.search(r"\bgh\s+pr\s+(create|edit)\b", command):
+            problems.append("gh pr create/edit found but not as a plain command; run it on its own line "
+                            "with --title and --body-file so it can be checked")
+    if not problems:
+        return 0
+    print("Blocked by the PR standard (same rules as pr-standard / check):", file=sys.stderr)
+    for p in problems:
+        print(f"  - {p}", file=sys.stderr)
+    print(f"Org template: {TEMPLATE}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
