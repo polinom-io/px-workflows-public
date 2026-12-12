@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.2.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.3.0. Managed centrally; don't edit it here. -->
 
 # UX/UI rules
 
@@ -78,3 +78,13 @@ px-visibility: public
 7.2 UX-61 A UI PR states: states covered, keyboard and screen-reader check, contrast, analytics events added or removed.
 
 7.3 UX-63 An exception to a rule needs an issue with reason, scope, owner and expiry. No exceptions for health contrast or consent.
+
+## 8. Language and localization
+
+8.1 UX-64 Products ship in the customer's language by default. When the customer's language is not available, fall back to Latin American Spanish (`es-419`) for Spanish-speaking markets and to US English (`en-US`) for the rest. Internal tools may ship in one language.
+
+8.2 UX-65 Every user-visible string lives in the stack's translation files from the first commit, never in code; adding a language adds files, never code changes.
+
+8.3 UX-66 Numbers, currency, dates, times and plurals are formatted by the user's locale through the platform's formatting APIs, never by hand. `global.md` 2.3 sets the defaults for Chile.
+
+8.4 UX-67 Layouts allow text 40% longer than the source language without truncation or overlap, and never place text inside images. Check the longest supported language before merging a UI PR.

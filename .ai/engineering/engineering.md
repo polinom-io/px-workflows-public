@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.2.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.3.0. Managed centrally; don't edit it here. -->
 
 # Engineering standards
 
@@ -85,7 +85,7 @@ px-visibility: public
 
 2.4 One logical change per PR. If the title needs "and", split it.
 
-2.5 The PR body follows the org pull request template: `## Summary`, `## Test plan` (never empty; say what was not tested), `## Checklist` with every item, and the optional `## After merge` (when someone must act manually), `## Notes` and `## Not in this PR`, then `Refs #N` / `Closes #N` when an issue tracks the work. Tick a checklist item only when true and link its evidence when one exists (CI run, scan, screenshot); mark one that doesn't apply "n/a" with a reason. `gh pr create --body` skips the template: fetch it first (`gh api repos/polinom-io/.github/contents/.github/pull_request_template.md`) and copy its sections and checklist items word for word; the pr-standard check matches each item by keyword. Write the body to a file and pass `--body-file` (gh api: `-F body=@<file>`); on laptops set up with the shared Polinom.io AI context, a Claude Code hook runs the pr-standard checks first and blocks a non-compliant title or body. Where that hook is not installed (cloud sessions, other agents), run the same checks yourself before creating or editing the PR: `title_problems()` and `body_problems()` from the shared context's `scripts/hooks/check-pr-standard.py` must both return nothing. Bots (release-please, context sync, Dependabot) are exempt.
+2.5 The PR body follows the org pull request template: `## Summary`, `## Test plan` (never empty; say what was not tested), `## Checklist` with every item, and the optional `## After merge` (when someone must act manually), `## Notes` and `## Not in this PR`, then `Refs #N` / `Closes #N` when an issue tracks the work. Tick a checklist item only when true and link its evidence when one exists (CI run, scan, screenshot); mark one that doesn't apply "n/a" with a reason. `gh pr create --body` skips the template: fetch it first (`gh api repos/polinom-io/.github/contents/.github/pull_request_template.md`) and copy its sections and checklist items word for word; the pr-standard check matches each item by keyword. Write the body to a file and pass `--body-file` (gh api: `-F body=@<file>`); a Claude Code hook runs the pr-standard checks first and blocks a non-compliant title or body: on laptops set up with the shared Polinom.io AI context, and in every synced repo through `.claude/settings.json` and `.claude/hooks/px/`, so cloud sessions get it too. Where no hook runs (other agents, repos not synced), run the same checks yourself before creating or editing the PR: `title_problems()` and `body_problems()` from the shared context's `scripts/hooks/check-pr-standard.py` must both return nothing. Bots (release-please, context sync, Dependabot) are exempt.
 
 2.6 Build every link in a PR, issue or message from `git remote -v`, `gh` output or verified IDs, never from names seen in the chat.
 

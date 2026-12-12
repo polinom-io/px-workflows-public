@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.2.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.3.0. Managed centrally; don't edit it here. -->
 
 # AI agents
 
@@ -88,4 +88,14 @@ px-visibility: public
 9.3 Never expose secrets to jobs started by `pull_request_target`, or by issue and comment events from untrusted authors; never use `secrets: inherit` there.
 
 9.4 Before adding an agent app, compare its permissions with what the agent needs and record the excess in the tracking issue.
+
+## 10. Provenance
+
+10.1 Every commit, PR body, issue and GitHub comment an agent writes ends with three lines: `Agent: <harness>/<model>` (for example `claude-code/opus-5.5`, `opencode/gemma4:e4b-it-q4_K_M`, `antigravity/gemini-3`), `Agent-Session: <session link or id>` (`none` when the harness has none) and `Autonomy: <level>` (section 6). In commits they are trailers, after `Co-Authored-By` and `Claude-Session` when Claude Code adds those.
+
+10.2 In public repos, `Agent-Session` holds the id only, never a link that reveals private context (`global.md` 2.8).
+
+10.3 Never state in a PR something you did not check (signatures, checks run, files changed); write "not checked" instead. A false claim is an incident against the agent's autonomy level (ROADMAP 24).
+
+10.4 Work in your own worktree under `.claude/worktrees/`, never leave uncommitted changes in a shared checkout, and at session start report any uncommitted changes you did not make instead of editing over them.
 

@@ -1,0 +1,30 @@
+{
+  "$schema": "./pr-standard.schema.json",
+  "version": 1,
+  "title": {
+    "types": ["feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore", "style", "revert"],
+    "pattern": "(?:{types})(?:\\([a-z0-9._-]+\\))?!?: [^A-Z].*[^.]",
+    "max_length": 72
+  },
+  "body": {
+    "skip_for_bots": true,
+    "strip_html_comments": true,
+    "required_sections": ["Summary", "Test plan", "Checklist"],
+    "optional_sections": ["After merge", "Notes", "Not in this PR"],
+    "checklist_item_pattern": "^\\s*[-*]\\s+\\[[ xX]\\]\\s+",
+    "checklist_keywords": [
+      { "keyword": "signed", "label": "Commits are signed" },
+      { "keyword": "secret", "label": "No secrets, keys or tokens" },
+      { "keyword": "personal data", "label": "No real personal data" },
+      { "keyword": "reusable workflow", "label": "Shared reusable workflow considered" },
+      { "keyword": "docs", "label": "Docs updated" }
+    ]
+  },
+  "messages": {
+    "title_format": "Title is not a Conventional Commit with a lowercase description and no final period (<type>(<scope>)?: <description>; types: {types})",
+    "title_length": "Title is {length} characters; limit is {max_length}",
+    "section_missing": "Missing section \"## {name}\"",
+    "section_empty": "Section \"## {name}\" is empty",
+    "checklist_missing": "Checklist item missing: \"{label}\""
+  }
+}
