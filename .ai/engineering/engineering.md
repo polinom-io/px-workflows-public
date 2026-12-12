@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.1.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.2.0. Managed centrally; don't edit it here. -->
 
 # Engineering standards
 
@@ -212,6 +212,8 @@ px-visibility: public
 9.9 Local pre-push hook: every repo keeps a `pre-push` hook in `.githooks/`, enabled with `git config core.hooksPath .githooks` by the repo's setup step, that runs the repo's single lint entry point (`scripts/lint.sh` or the stack's lint target), the same one CI calls, with tool versions pinned to CI's (changed files when the tool supports it, under about 30 seconds; no tests or builds). It saves runner time and never replaces a required check: CI stays the gate, and `--no-verify` is only for a push the owner asks for.
 
 9.10 Jobs that run the repo's scripts pin the runner image (for example `ubuntu-26.04`), never `ubuntu-latest`, which moves silently to a new bash and shellcheck; the repo states in its README which runner runs its scripts.
+
+9.10.1 Review the pinned runner image every 6 months, as part of the quarterly roadmap review (13.6), and on any GitHub deprecation notice. Move to a new LTS image 2 to 4 months after it is generally available, with CI as the test. Keep the image name in the shared reusable workflows where possible, so the change lands there first and callers only bump the workflow version.
 
 ## 10. Human setup steps
 

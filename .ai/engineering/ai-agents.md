@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.1.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.2.0. Managed centrally; don't edit it here. -->
 
 # AI agents
 
@@ -73,7 +73,7 @@ px-visibility: public
 
 ## 8. Action log
 
-8.1 Every agent and harness emits one event per tool call, valid against the action log schema pinned at `https://raw.githubusercontent.com/polinom-io/px-workflows-public/v0.14.0/schemas/agent-action-log.schema.json` (OpenTelemetry GenAI attribute names where they exist), including blocked and failed calls.
+8.1 Every agent and harness emits one event per tool call, valid against the action log schema pinned at `https://raw.githubusercontent.com/polinom-io/px-workflows-public/5df1db95774f1899967f0b83e7e049f43c534269/schemas/agent-action-log.schema.json` (OpenTelemetry GenAI attribute names where they exist), including blocked and failed calls.
 
 8.2 A sensitive action (`global.md` 2.7 and the team's additions) is logged with the approval id, who approved and when; without them it is blocked.
 
@@ -81,7 +81,7 @@ px-visibility: public
 
 ## 9. Agents started by GitHub events
 
-9.1 A workflow or app that runs an agent on issues, comments or pull requests acts only on events whose author has write access by the repository permission API (`author_association` alone misses private org members) or is an allowed bot of type Bot; ignore every other event with one log line. Gate the agent job with `polinom-io/px-workflows-public/.github/workflows/agent-trigger-gate.yml@0184c41acbe339e270a9e42d5736ea8d19b6bcde # v0.13.0` and run it only when `needs.gate.outputs.trusted == 'true'`.
+9.1 A workflow or app that runs an agent on issues, comments or pull requests acts only on events whose author has write access by the repository permission API (`author_association` alone misses private org members) or is an allowed bot of type Bot; ignore every other event with one log line. Gate the agent job with `polinom-io/px-workflows-public/.github/workflows/agent-trigger-gate.yml@5df1db95774f1899967f0b83e7e049f43c534269 # v0.16.0` and run it only when `needs.gate.outputs.trusted == 'true'`.
 
 9.2 The job that reads issue, comment or pull request text runs with a read-only `GITHUB_TOKEN` plus only the minimum to comment, and no secrets. Writes go in a separate job behind a protected environment with required reviewers.
 
