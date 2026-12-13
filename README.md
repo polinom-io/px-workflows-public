@@ -99,6 +99,9 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:             # a newer push to the PR cancels this run; main never cancels
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   lint: ...
   test: ...
@@ -126,6 +129,8 @@ Documented cost skips (the only accepted `allow-skipped` uses):
 | 1 | `ci-node.yml` | the caller's job id that calls it | On draft PRs its job is skipped and the call can report `skipped`. A PR whose files match none of `paths` reports `success`, so it needs no entry. |
 
 `ci-swift.yml` needs no entry: its `ci` job always runs, so the call reports `success` when macOS work is skipped by design.
+
+Cancel superseded runs: give every workflow triggered by `pull_request` the `concurrency` block above, so a new push to a pull request cancels its older run instead of billing it to the end. Runs on main, tags and schedules are never cancelled: they get a group of their own (`github.run_id`), so they neither cancel each other nor wait as "pending", which a shared group would cancel. The block goes in the calling workflow: a reusable workflow cannot cancel its caller's runs. A cancelled run's checks are replaced by the new run's, so required checks are not affected.
 
 A repo with no quality jobs yet doesn't call the gate with empty `needs` (that fails); it needs a recorded exception instead.
 
