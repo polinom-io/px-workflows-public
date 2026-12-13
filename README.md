@@ -19,7 +19,7 @@ jobs:
 | [`release-please.yml`](.github/workflows/release-please.yml) | Release PRs and tags with a GitHub App token |
 | [`publish-node.yml`](.github/workflows/publish-node.yml) | Publish a release tag to GitHub Packages after the CI gates, an optional `check-script` and with `access` |
 | [`publish-node-dry-run.yml`](.github/workflows/publish-node-dry-run.yml) | The same gates and `pnpm publish --dry-run` for pull requests, with `packages: read` only |
-| [`security.yml`](.github/workflows/security.yml) | Betterleaks (successor of gitleaks) for secrets (a pull request scans only its own commits, push the full history of the ref, the weekly schedule every branch) and OSV-Scanner on lockfiles, failing at CVSS >= 7, as two steps of one `scan` job |
+| [`security.yml`](.github/workflows/security.yml) | Betterleaks (successor of gitleaks) for secrets (pull requests and pushes scan the full history of the checked-out ref, so an old finding in main fails pull requests too; the weekly schedule scans every branch) and OSV-Scanner on lockfiles, failing at CVSS >= 7, as two steps of one `scan` job |
 | [`pr-standard.yml`](.github/workflows/pr-standard.yml) | PR title (Conventional Commit, ≤ 72 chars, all PRs) and body sections Summary, Test plan and Checklist (human and agent PRs) |
 | [`gitignore-check.yml`](.github/workflows/gitignore-check.yml) | `.gitignore` keeps the secrets block last; stack snippets in `gitignore/` have no `!` lines (`check` job) |
 | [`gate.yml`](.github/workflows/gate.yml) | Final `ci / gate` check: fails if any job it is given failed, was cancelled or was skipped (`gate` job) |
@@ -66,7 +66,7 @@ jobs:
     #   osv-scan: false    # e.g. no dependencies at all
 ```
 
-Repos without a lockfile pass the dependency step with a skip message. Outputs `osv-result` (`none`, `skipped`, `found`), `osv-findings` and `osv-high` report what the scan saw. `osv-enforce: false` reports without failing; this repo's tests use it against `test/fixtures/` so the gate is proven to fire.
+A pull request scans the full history of its merge commit, so a finding already in `main` fails every pull request until it is fixed: rotate the secret if it is real, then add the finding's fingerprint (from the job log or a local `--report-format json` run) to `.gitleaksignore` in a pull request, which then passes. Repos without a lockfile pass the dependency step with a skip message. Outputs `osv-result` (`none`, `skipped`, `found`), `osv-findings` and `osv-high` report what the scan saw. `osv-enforce: false` reports without failing; this repo's tests use it against `test/fixtures/` so the gate is proven to fire.
 
 ## PR standard check
 
