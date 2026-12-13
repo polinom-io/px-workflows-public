@@ -31,15 +31,16 @@ Inputs, required permissions and caller examples are in each file's header.
 
 ## Runners
 
-Every job runs on a pinned image version, never `ubuntu-latest` or `ubuntu-slim`, which move to a new bash and shellcheck without notice:
+Jobs that run a caller's scripts, or this repo's scripts and tests, use a pinned image version, never `ubuntu-latest`, which moves to a new bash and shellcheck without notice. Jobs that only run pinned tools and the workflow's own steps use `ubuntu-slim` (1 vCPU, no Docker, 15-minute job limit, about a third of the standard Linux rate):
 
 | Image | Used by | Shell tools |
 |---|---|---|
-| `ubuntu-24.04` | Light jobs: security, pr-standard, gate, gitignore, lockfiles, docs-numbering, release-please, agent gate, ci-swift's decision job, and every script test in this repo | bash 5.2, shellcheck 0.9.0 (the shell floor) |
+| `ubuntu-slim` | Tool-only jobs: security, pr-standard, gitignore, gate | bash 5.2 today (Ubuntu 24.04); not pinned, so these jobs run no caller scripts |
+| `ubuntu-24.04` | lockfiles, docs-numbering, release-please, agent gate, ci-swift's decision job, and every script test in this repo | bash 5.2, shellcheck 0.9.0 (the shell floor) |
 | `ubuntu-26.04` | ci-node, ci-flutter, publish-node, publish-node-dry-run, ci-swift lint | bash 5.3 |
 | `macos-26` | ci-swift build and test | |
 
-Workflows with a `runner` input accept another pinned label. `lint.yml` prints the bash, shellcheck and actionlint versions in each run.
+Every workflow has a `runner` input: pass a pinned label to override the default. `lint.yml` prints the bash, shellcheck and actionlint versions in each run.
 
 ## Security scans
 

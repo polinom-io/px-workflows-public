@@ -32,9 +32,12 @@ on:
   workflow_call:
     inputs:
       runner:
-        description: Runner label. Pin an image version, never -latest or -slim; default ubuntu-24.04 (bash 5.2, the shell floor); override if a job needs more
+        description: >-
+          Runner label. Default ubuntu-slim (about a third of the standard Linux
+          rate): this job runs only pinned tools and this workflow's own steps,
+          never the caller's scripts. Pass a pinned image (ubuntu-24.04) if a job needs more
         type: string
-        default: ubuntu-24.04
+        default: ubuntu-slim
       working-directory:
         description: Directory that holds .gitignore and the snippets directory
         type: string
