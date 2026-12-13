@@ -76,7 +76,7 @@ jobs:
     needs: [t-pass, t-pubspec-version, t-format, t-analyze, t-coverage-low]
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions: {}
     steps:
       - name: Assert outcomes

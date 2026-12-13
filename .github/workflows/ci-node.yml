@@ -95,9 +95,9 @@ on:
         type: string
         default: ""
       timeout-minutes:
-        description: Job timeout
+        description: Job timeout in minutes; a hung job is billed up to this limit
         type: number
-        default: 15
+        default: 10
       paths:
         description: >-
           Newline-separated shell patterns, relative to the repo root (`*` also

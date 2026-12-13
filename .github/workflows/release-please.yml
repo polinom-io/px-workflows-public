@@ -34,6 +34,10 @@ name: release-please
 on:
   workflow_call:
     inputs:
+      timeout-minutes:
+        description: Job timeout in minutes; a hung job is billed up to this limit
+        type: number
+        default: 5
       runner:
         description: Runner label. Pin an image version, never -latest or -slim; default ubuntu-24.04 (bash 5.2, the shell floor); override if a job needs more
         type: string
@@ -66,7 +70,7 @@ permissions:
 jobs:
   release-please:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 10
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     concurrency:
       group: release-please-${{ github.ref }}
       cancel-in-progress: false

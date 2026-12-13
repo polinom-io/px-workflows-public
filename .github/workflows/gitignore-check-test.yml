@@ -79,7 +79,7 @@ jobs:
     needs: [t-valid, t-no-snippets-dir, t-negation-in-snippet, t-secrets-not-last, t-missing-header, t-negation-after-secrets]
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions: {}
     steps:
       - name: Assert outcomes

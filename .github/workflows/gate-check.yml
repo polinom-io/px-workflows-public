@@ -129,7 +129,7 @@ jobs:
     needs: [t-all-success, t-failure, t-cancelled, t-skipped, t-skipped-allowed, t-allow-unknown, t-empty, t-not-json, t-tree-tested, t-tree-not-tested, t-tree-failed, t-tree-unknown]
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions: {}
     steps:
       - name: Assert outcomes

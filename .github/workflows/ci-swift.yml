@@ -140,7 +140,7 @@ jobs:
     if: github.event.pull_request.draft != true && !inputs.test-draft
     # Lint needs the swift toolchain of the full ubuntu-26.04 image; the decision alone runs on ubuntu-24.04.
     runs-on: ${{ (inputs.lint && !inputs.test-mode) && 'ubuntu-26.04' || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions:
       contents: read
     outputs:
@@ -283,7 +283,7 @@ jobs:
     needs: [gate, build-test]
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions: {}
     steps:
       - name: Report result

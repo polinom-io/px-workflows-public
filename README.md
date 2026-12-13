@@ -41,7 +41,7 @@ Jobs that run a caller's scripts, or this repo's scripts and tests, use a pinned
 | `ubuntu-26.04` | ci-node, ci-flutter, publish-node, publish-node-dry-run, ci-swift lint | bash 5.3 |
 | `macos-26` | ci-swift build and test | |
 
-Every workflow has a `runner` input: pass a pinned label to override the default. `lint.yml` prints the bash, shellcheck and actionlint versions in each run.
+Every job has a `timeout-minutes` limit a few times its usual duration (3 minutes for light jobs, 10 for security, publish and ci-node, 15 for ci-flutter, 20 for ci-swift on macOS), because a hung job is billed up to it; reusable workflows take a `timeout-minutes` input to raise it. Every workflow has a `runner` input: pass a pinned label to override the default. `lint.yml` prints the bash, shellcheck and actionlint versions in each run.
 
 ## Security scans
 

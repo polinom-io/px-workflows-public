@@ -66,9 +66,9 @@ on:
         type: string
         default: ubuntu-26.04
       timeout-minutes:
-        description: Job timeout
+        description: Job timeout in minutes; a hung job is billed up to this limit
         type: number
-        default: 20
+        default: 15
       enforce:
         description: >-
           Fail the job on a format, analyze, test or coverage failure. false is

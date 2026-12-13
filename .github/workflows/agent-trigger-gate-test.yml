@@ -22,7 +22,7 @@ concurrency:
 jobs:
   script:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions:
       contents: read
     steps:
@@ -42,7 +42,7 @@ jobs:
     needs: [script, live]
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions: {}
     steps:
       - name: Assert outcomes

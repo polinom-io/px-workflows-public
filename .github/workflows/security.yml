@@ -34,6 +34,10 @@ name: security
 on:
   workflow_call:
     inputs:
+      timeout-minutes:
+        description: Job timeout in minutes; a hung job is billed up to this limit
+        type: number
+        default: 10
       runner:
         description: >-
           Runner label. Default ubuntu-slim (about a third of the standard Linux
@@ -85,7 +89,7 @@ jobs:
   scan:
     if: inputs.gitleaks || inputs.osv-scan
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 15   # the ubuntu-slim job limit
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read
     outputs:
