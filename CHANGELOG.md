@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.18.0](https://github.com/polinom-io/px-workflows-public/compare/v0.17.0...v0.18.0) (2026-12-13)
+
+
+### Features
+
+* **ci:** cancel superseded pull request runs ([#80](https://github.com/polinom-io/px-workflows-public/issues/80)) ([0a27d1a](https://github.com/polinom-io/px-workflows-public/commit/0a27d1aab18a16daf45d4dfa34915d0643a8e113))
+* **timeouts:** cap every job near its real duration ([#79](https://github.com/polinom-io/px-workflows-public/issues/79)) ([5e866dd](https://github.com/polinom-io/px-workflows-public/commit/5e866dd9c540b49faf83e0408022a832f5714a1c))
+* **tree-tested:** skip repeat quality runs on an unchanged tree ([#77](https://github.com/polinom-io/px-workflows-public/issues/77)) ([3f54713](https://github.com/polinom-io/px-workflows-public/commit/3f54713bafd3d42b57a9f20bfb9fbfdf07b925ae))
+
 ## [0.17.0](https://github.com/polinom-io/px-workflows-public/compare/v0.16.0...v0.17.0) (2026-12-13)
 
 
