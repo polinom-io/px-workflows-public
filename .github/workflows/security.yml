@@ -1,8 +1,11 @@
 # Reusable security scans: secrets in git history (Betterleaks, the successor of
 # gitleaks by its author; pull requests scan
 # only their own commits, schedules scan every ref) and known
-# vulnerabilities in lockfiles (OSV-Scanner). Job names `secrets` and
-# `dependencies` are stable so callers can make them required checks.
+# vulnerabilities in lockfiles (OSV-Scanner), as two steps of one job, `scan`,
+# so a caller pays for one runner: the check is `<caller job> / scan` (for the
+# caller job `security`: `security / scan`). The dependency scan runs even when
+# the secret scan fails. Since v0.17.0; before, two jobs `secrets` and
+# `dependencies` ran on two runners.
 #
 # Both tools are the official release binaries, verified against a pinned sha256
 # (no third-party action). Betterleaks keeps the gitleaks flags and reads a
@@ -61,13 +64,13 @@ on:
     outputs:
       osv-result:
         description: "none (no vulnerabilities), skipped (no lockfiles) or found"
-        value: ${{ jobs.dependencies.outputs.result }}
+        value: ${{ jobs.scan.outputs.result }}
       osv-findings:
         description: Vulnerability groups found, any severity
-        value: ${{ jobs.dependencies.outputs.findings }}
+        value: ${{ jobs.scan.outputs.findings }}
       osv-high:
         description: Vulnerability groups at or above osv-min-cvss
-        value: ${{ jobs.dependencies.outputs.high }}
+        value: ${{ jobs.scan.outputs.high }}
 
 permissions:
   contents: read
@@ -79,19 +82,24 @@ env:
   OSV_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
 
 jobs:
-  secrets:
-    if: inputs.gitleaks
+  scan:
+    if: inputs.gitleaks || inputs.osv-scan
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 15   # the ubuntu-slim job limit
     permissions:
       contents: read
+    outputs:
+      result: ${{ steps.scan.outputs.result }}
+      findings: ${{ steps.scan.outputs.findings }}
+      high: ${{ steps.scan.outputs.high }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ inputs.gitleaks && '0' || '1' }}   # full history for the secret scan
           persist-credentials: false
 
       - name: Install Betterleaks
+        if: inputs.gitleaks
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -108,6 +116,7 @@ jobs:
       # test/security/secrets-scope.sh extracts this script by step id.
       - name: Scan git history for secrets
         id: secrets-scan
+        if: inputs.gitleaks
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -131,22 +140,10 @@ jobs:
           esac
           "$SCANNER" git . --log-opts="$log_opts" --redact --no-banner --verbose
 
-  dependencies:
-    if: inputs.osv-scan
-    runs-on: ${{ inputs.runner }}
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    outputs:
-      result: ${{ steps.scan.outputs.result }}
-      findings: ${{ steps.scan.outputs.findings }}
-      high: ${{ steps.scan.outputs.high }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
+      # Runs even when the secret scan failed, so both results are reported.
       - name: Install OSV-Scanner
+        id: osv-install
+        if: ${{ !cancelled() && inputs.osv-scan }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -157,6 +154,7 @@ jobs:
 
       - name: Scan lockfiles for known vulnerabilities
         id: scan
+        if: ${{ !cancelled() && inputs.osv-scan && steps.osv-install.outcome == 'success' }}
         env:
           MIN_CVSS: ${{ inputs.osv-min-cvss }}
           SCAN_PATH: ${{ inputs.osv-path }}
