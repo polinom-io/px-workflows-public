@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.1](https://github.com/polinom-io/px-workflows-public/compare/v0.18.0...v0.18.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **ci:** cancel superseded runs only on a new commit ([#81](https://github.com/polinom-io/px-workflows-public/issues/81)) ([e5aa8c4](https://github.com/polinom-io/px-workflows-public/commit/e5aa8c4181df6e31263a64473ee61ef33dcb411b))
+
 ## [0.18.0](https://github.com/polinom-io/px-workflows-public/compare/v0.17.0...v0.18.0) (2026-12-13)
 
 
