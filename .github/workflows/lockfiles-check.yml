@@ -27,6 +27,10 @@ name: lockfiles-check
 on:
   workflow_call:
     inputs:
+      timeout-minutes:
+        description: Job timeout in minutes; a hung job is billed up to this limit
+        type: number
+        default: 3
       working-directory:
         description: Repo directory that holds the config and the manifests
         type: string
@@ -57,7 +61,7 @@ permissions:
 jobs:
   check:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 5
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read
     outputs:

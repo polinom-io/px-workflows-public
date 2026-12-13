@@ -31,6 +31,10 @@ name: gitignore-check
 on:
   workflow_call:
     inputs:
+      timeout-minutes:
+        description: Job timeout in minutes; a hung job is billed up to this limit
+        type: number
+        default: 3
       runner:
         description: >-
           Runner label. Default ubuntu-slim (about a third of the standard Linux
@@ -68,7 +72,7 @@ permissions:
 jobs:
   check:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 5
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read
     outputs:

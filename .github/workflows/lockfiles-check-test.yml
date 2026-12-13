@@ -30,7 +30,7 @@ permissions:
 jobs:
   script:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions:
       contents: read
     steps:
@@ -42,7 +42,7 @@ jobs:
 
   schema-parity:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions:
       contents: read
     steps:
@@ -84,7 +84,7 @@ jobs:
     needs: [script, schema-parity, t-valid, t-no-config]
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     permissions: {}
     steps:
       - name: Assert outcomes
