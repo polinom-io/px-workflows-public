@@ -1,0 +1,157 @@
+# Reusable lookup that lets a CI skip its quality jobs on a push to the default
+# branch when the pushed tree already passed in the merged pull request.
+#
+# After a squash merge the push to main usually carries the exact tree the pull
+# request's last run tested (its merge ref). Running the same jobs again on it
+# costs runner minutes and finds nothing new. This job:
+#   - on pull_request: records the tested tree (the merge commit's tree) as a
+#     `tree-tested` notice annotation on its own check run; output tested=false.
+#   - on push to the default branch: finds the merged pull request of the
+#     pushed commit, then a successful pull_request run of the same workflow on
+#     that PR's final head in which no job was skipped and whose recorded tree
+#     equals the pushed commit's tree. Found: tested=true. Anything else, an
+#     API error included: tested=false, and the jobs run as usual.
+#   - on any other event: tested=false.
+# It never fails, so a broken lookup only costs the run it would have saved.
+#
+# Use it only for jobs that run the same way on pull_request and on push.
+# Never skip with it: security scans, release or deploy jobs, jobs that only
+# run on main (ci-swift UI tests), or jobs a `paths` filter may skip on pull
+# requests (ci-node with `paths` reports success without building). A pull
+# request run with a skipped job (a draft, for example) never counts.
+#
+# Caller example (pin by full commit SHA). The gate accepts the skips only when
+# this job succeeded with tested=true (`tree-tested-job`):
+#
+#   on:
+#     pull_request:
+#     push:
+#       branches: [main]
+#   permissions:
+#     contents: read
+#   jobs:
+#     tree:
+#       permissions:
+#         actions: read          # list the pull request's runs and jobs
+#         checks: read           # read the recorded tree annotation
+#         contents: read
+#         pull-requests: read    # find the merged pull request of a commit
+#       uses: polinom-io/px-workflows-public/.github/workflows/tree-tested.yml@<sha> # vX.Y.Z
+#     test:
+#       needs: tree
+#       if: ${{ !cancelled() && needs.tree.outputs.tested != 'true' }}
+#       ...
+#     ci:
+#       needs: [tree, test]
+#       if: always()
+#       permissions:
+#         contents: read
+#       uses: polinom-io/px-workflows-public/.github/workflows/gate.yml@<sha> # vX.Y.Z
+#       with:
+#         results: ${{ toJSON(needs) }}
+#         tree-tested-job: tree
+name: tree-tested
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: >-
+          Runner label. Default ubuntu-slim (about a third of the standard Linux
+          rate): this job runs only gh and this workflow's own steps, never the
+          caller's scripts. Pass a pinned image (ubuntu-24.04) if needed
+        type: string
+        default: ubuntu-slim
+    outputs:
+      tested:
+        description: "'true' when the pushed tree already passed in the merged pull request; otherwise 'false'"
+        value: ${{ jobs.tree.outputs.tested }}
+      reason:
+        description: One line saying why
+        value: ${{ jobs.tree.outputs.reason }}
+
+permissions:
+  contents: read
+
+jobs:
+  tree:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.lookup.outputs.tested }}
+      reason: ${{ steps.lookup.outputs.reason }}
+    steps:
+      # test/tree-tested/run.sh extracts this script by step id.
+      - name: Look up a passing run of this tree
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -uo pipefail
+          finish() { # tested reason
+            echo "tested=$1" >> "$GITHUB_OUTPUT"
+            echo "reason=$2" >> "$GITHUB_OUTPUT"
+            echo "tested=$1: $2"
+            exit 0
+          }
+          tree_of() { gh api "repos/$REPO/commits/$1" --jq '.commit.tree.sha' 2>/dev/null; }
+
+          case "$EVENT_NAME" in
+            pull_request)
+              tree=$(tree_of "$SHA") || finish false "pull_request: could not read the merge commit"
+              [ -n "$tree" ] || finish false "pull_request: could not read the merge commit"
+              echo "::notice title=tree-tested::tree=$tree"
+              finish false "pull_request: recorded tree $tree" ;;
+            push)
+              [ "$REF" = "refs/heads/$DEFAULT_BRANCH" ] || finish false "push to $REF, not the default branch" ;;
+            *)
+              finish false "event $EVENT_NAME: only push to the default branch can skip" ;;
+          esac
+
+          # .github/workflows/<file>.yml from owner/repo/.github/workflows/<file>.yml@ref
+          wf_file=${WORKFLOW_REF%@*}; wf_file=${wf_file##*/}
+          [ -n "$wf_file" ] || finish false "could not tell the calling workflow"
+
+          commit=$(gh api "repos/$REPO/commits/$SHA" --jq '[.commit.tree.sha, (.parents | length)] | @tsv' 2>/dev/null) \
+            || finish false "could not read the pushed commit"
+          read -r tree parents <<< "$commit"
+          [ "$parents" = 1 ] || finish false "pushed commit has $parents parents, not a squash merge"
+
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+                --jq '[.[] | select(.merged_at != null and .merge_commit_sha == env.SHA)][0] | select(.) | "\(.number) \(.head.sha)"' 2>/dev/null) \
+            || finish false "could not list the pull requests of the pushed commit"
+          [ -n "$pr" ] || finish false "no merged pull request has this commit as its merge commit"
+          read -r number head <<< "$pr"
+
+          runs=$(gh api "repos/$REPO/actions/workflows/$wf_file/runs?event=pull_request&status=success&head_sha=$head&per_page=20" \
+                  --jq '.workflow_runs[].id' 2>/dev/null) || finish false "could not list the runs of PR #$number"
+          [ -n "$runs" ] || finish false "no successful pull_request run of $wf_file on the final head of PR #$number"
+
+          for run in $runs; do
+            jobs=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" \
+                    --jq '.jobs[] | "\(.id)\t\(.conclusion)\t\(.name)"' 2>/dev/null) || continue
+            if awk -F'\t' '$2 != "success" {found=1} END {exit !found}' <<< "$jobs"; then
+              echo "run $run: a job did not succeed (skipped or other); not counted"
+              continue
+            fi
+            tree_job=$(awk -F'\t' '$3 ~ /(^| \/ )tree$/ {print $1; exit}' <<< "$jobs")
+            [ -n "$tree_job" ] || { echo "run $run: no tree job"; continue; }
+            recorded=$(gh api "repos/$REPO/check-runs/$tree_job/annotations" \
+                        --jq '.[] | select(.title == "tree-tested") | .message' 2>/dev/null | sed -n 's/^tree=//p' | head -n 1)
+            if [ "$recorded" = "$tree" ]; then
+              finish true "tree $tree passed in PR #$number, run $run"
+            fi
+            echo "run $run: recorded tree '${recorded}' differs from $tree"
+          done
+          finish false "no run of PR #$number passed on tree $tree"
