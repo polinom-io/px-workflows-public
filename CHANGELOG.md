@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.17.0](https://github.com/polinom-io/px-workflows-public/compare/v0.16.0...v0.17.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **security:** scan the full history on pull requests ([#75](https://github.com/polinom-io/px-workflows-public/issues/75))
+* **security:** run secret and dependency scans in one job ([#74](https://github.com/polinom-io/px-workflows-public/issues/74))
+
+### Features
+
+* **runners:** run tool-only jobs on ubuntu-slim ([#73](https://github.com/polinom-io/px-workflows-public/issues/73)) ([9bea94f](https://github.com/polinom-io/px-workflows-public/commit/9bea94fa9341f4726319c3851bb5ad7e666b8360))
+* **security:** run secret and dependency scans in one job ([#74](https://github.com/polinom-io/px-workflows-public/issues/74)) ([228b7a3](https://github.com/polinom-io/px-workflows-public/commit/228b7a3f1d08b5822b4c5d368814438026550c02))
+* **security:** scan the full history on pull requests ([#75](https://github.com/polinom-io/px-workflows-public/issues/75)) ([34f12b5](https://github.com/polinom-io/px-workflows-public/commit/34f12b51a54658d6d641031d941664d8f9f230ff))
+
 ## [0.16.0](https://github.com/polinom-io/px-workflows-public/compare/v0.15.0...v0.16.0) (2026-12-11)
 
 
