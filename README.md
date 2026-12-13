@@ -19,7 +19,7 @@ jobs:
 | [`release-please.yml`](.github/workflows/release-please.yml) | Release PRs and tags with a GitHub App token |
 | [`publish-node.yml`](.github/workflows/publish-node.yml) | Publish a release tag to GitHub Packages after the CI gates, an optional `check-script` and with `access` |
 | [`publish-node-dry-run.yml`](.github/workflows/publish-node-dry-run.yml) | The same gates and `pnpm publish --dry-run` for pull requests, with `packages: read` only |
-| [`security.yml`](.github/workflows/security.yml) | Betterleaks (successor of gitleaks) for secrets (`secrets` job: a pull request scans only its own commits, push the full history of the ref, the weekly schedule every branch) and OSV-Scanner on lockfiles, failing at CVSS >= 7 (`dependencies` job) |
+| [`security.yml`](.github/workflows/security.yml) | Betterleaks (successor of gitleaks) for secrets (a pull request scans only its own commits, push the full history of the ref, the weekly schedule every branch) and OSV-Scanner on lockfiles, failing at CVSS >= 7, as two steps of one `scan` job |
 | [`pr-standard.yml`](.github/workflows/pr-standard.yml) | PR title (Conventional Commit, ≤ 72 chars, all PRs) and body sections Summary, Test plan and Checklist (human and agent PRs) |
 | [`gitignore-check.yml`](.github/workflows/gitignore-check.yml) | `.gitignore` keeps the secrets block last; stack snippets in `gitignore/` have no `!` lines (`check` job) |
 | [`gate.yml`](.github/workflows/gate.yml) | Final `ci / gate` check: fails if any job it is given failed, was cancelled or was skipped (`gate` job) |
@@ -44,7 +44,7 @@ Every workflow has a `runner` input: pass a pinned label to override the default
 
 ## Security scans
 
-Call `security.yml` on pull requests, pushes to main and a weekly schedule. It needs no secrets. The job names `secrets` and `dependencies` are stable, so you can make them required checks:
+Call `security.yml` on pull requests, pushes to main and a weekly schedule. It needs no secrets. Both scans run as steps of one job, `scan`, on one runner; the dependency scan runs even when the secret scan fails. With the caller job `security`, the required check is `security / scan`. Before v0.17.0 there were two jobs and two checks, `security / secrets` and `security / dependencies`: replace them with `security / scan` in your required checks when you bump.
 
 ```yaml
 on:
@@ -66,7 +66,7 @@ jobs:
     #   osv-scan: false    # e.g. no dependencies at all
 ```
 
-Repos without a lockfile pass the `dependencies` job with a skip message. Outputs `osv-result` (`none`, `skipped`, `found`), `osv-findings` and `osv-high` report what the scan saw. `osv-enforce: false` reports without failing; this repo's tests use it against `test/fixtures/` so the gate is proven to fire.
+Repos without a lockfile pass the dependency step with a skip message. Outputs `osv-result` (`none`, `skipped`, `found`), `osv-findings` and `osv-high` report what the scan saw. `osv-enforce: false` reports without failing; this repo's tests use it against `test/fixtures/` so the gate is proven to fire.
 
 ## PR standard check
 
