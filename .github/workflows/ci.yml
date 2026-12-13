@@ -1,6 +1,8 @@
 # This repo's own CI and its `ci / gate` required check. No paths filter on
 # purpose: a required check must run on every PR. The light jobs it gates run
 # here; the per-workflow *-check.yml self-tests keep their own paths filters.
+# On a push to main whose tree already passed in the merged pull request,
+# tree-tested.yml lets lint and lockfiles skip and the gate accept it.
 name: ci
 
 on:
@@ -12,21 +14,34 @@ permissions:
   contents: read
 
 jobs:
+  tree:
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/tree-tested.yml
+
   lint:
+    needs: tree
+    if: ${{ !cancelled() && needs.tree.outputs.tested != 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/lint.yml
 
   lockfiles:
+    needs: tree
+    if: ${{ !cancelled() && needs.tree.outputs.tested != 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/lockfiles-check.yml
 
   ci:
-    needs: [lint, lockfiles]
+    needs: [tree, lint, lockfiles]
     if: always()
     permissions:
       contents: read
     uses: ./.github/workflows/gate.yml
     with:
       results: ${{ toJSON(needs) }}
+      tree-tested-job: tree

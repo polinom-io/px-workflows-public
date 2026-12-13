@@ -83,8 +83,44 @@ jobs:
       results: not json
       enforce: false
 
+  t-tree-tested:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"tree":{"result":"success","outputs":{"tested":"true"}},"test":{"result":"skipped","outputs":{}}}'
+      tree-tested-job: tree
+      enforce: false
+
+  t-tree-not-tested:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"tree":{"result":"success","outputs":{"tested":"false"}},"test":{"result":"skipped","outputs":{}}}'
+      tree-tested-job: tree
+      enforce: false
+
+  t-tree-failed:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"tree":{"result":"failure","outputs":{"tested":"true"}},"test":{"result":"skipped","outputs":{}}}'
+      tree-tested-job: tree
+      enforce: false
+
+  t-tree-unknown:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"test":{"result":"success","outputs":{}}}'
+      tree-tested-job: tree
+      enforce: false
+
   assert:
-    needs: [t-all-success, t-failure, t-cancelled, t-skipped, t-skipped-allowed, t-allow-unknown, t-empty, t-not-json]
+    needs: [t-all-success, t-failure, t-cancelled, t-skipped, t-skipped-allowed, t-allow-unknown, t-empty, t-not-json, t-tree-tested, t-tree-not-tested, t-tree-failed, t-tree-unknown]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -104,11 +140,18 @@ jobs:
           UNKNOWN_P: ${{ needs.t-allow-unknown.outputs.problems }}
           EMPTY: ${{ needs.t-empty.outputs.result }}
           BAD: ${{ needs.t-not-json.outputs.result }}
+          TREE_OK: ${{ needs.t-tree-tested.outputs.result }}
+          TREE_NO: ${{ needs.t-tree-not-tested.outputs.result }}
+          TREE_NO_P: ${{ needs.t-tree-not-tested.outputs.problems }}
+          TREE_FAIL: ${{ needs.t-tree-failed.outputs.result }}
+          TREE_FAIL_P: ${{ needs.t-tree-failed.outputs.problems }}
+          TREE_UNKNOWN: ${{ needs.t-tree-unknown.outputs.result }}
+          TREE_UNKNOWN_P: ${{ needs.t-tree-unknown.outputs.problems }}
         run: |
           fail=0
           check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
           has() { case "$2" in *"$3"*) echo "ok   $1";; *) echo "::error::$1: '$3' not in '$2'"; fail=1;; esac; }
-          check "all test jobs succeed" "$JOBS" "success success success success success success success success"
+          check "all test jobs succeed" "$JOBS" "success success success success success success success success success success success success"
           check "all success passes" "$OK" "pass"
           check "failure fails" "$FAIL" "fail"
           has "failure: job named" "$FAIL_P" "test: failure"
@@ -120,4 +163,11 @@ jobs:
           has "unknown: id named" "$UNKNOWN_P" "nod: in allow-skipped but not in results"
           check "empty results fail" "$EMPTY" "fail"
           check "non-JSON results fail" "$BAD" "fail"
+          check "tree tested: skips pass" "$TREE_OK" "pass"
+          check "tree not tested: skip fails" "$TREE_NO" "fail"
+          has "tree not tested: job named" "$TREE_NO_P" "test: skipped"
+          check "tree job failed: fails" "$TREE_FAIL" "fail"
+          has "tree job failed: both named" "$TREE_FAIL_P" "tree: failure"
+          check "unknown tree-tested-job fails" "$TREE_UNKNOWN" "fail"
+          has "unknown tree job: named" "$TREE_UNKNOWN_P" "tree: in tree-tested-job but not in results"
           exit "$fail"

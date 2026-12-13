@@ -4,9 +4,12 @@
 # A reusable workflow cannot see its caller's jobs, so the caller passes their
 # results: `results: ${{ toJSON(needs) }}`. The gate fails when any job:
 #   - failed or was cancelled;
-#   - was skipped, unless its id is listed in `allow-skipped`;
-# and when `results` is empty or not JSON, or `allow-skipped` names a job that
-# is not in `results` (a typo would otherwise hide a skip).
+#   - was skipped, unless its id is listed in `allow-skipped`, or the job named
+#     in `tree-tested-job` (a tree-tested.yml call) succeeded with output
+#     tested=true (the pushed tree already passed in its pull request);
+# and when `results` is empty or not JSON, or `allow-skipped` or
+# `tree-tested-job` names a job that is not in `results` (a typo would
+# otherwise hide a skip).
 #
 # Caller example (pin by full commit SHA). The caller job id must be `ci`, so
 # the check reads `ci / gate`:
@@ -45,6 +48,12 @@ on:
         description: Job ids (space or comma separated) whose skipped result passes. Empty by default; list only documented cost skips
         type: string
         default: ""
+      tree-tested-job:
+        description: >-
+          Id of the caller job that calls tree-tested.yml. When that job
+          succeeded with tested=true, skipped jobs pass. Empty: not used
+        type: string
+        default: ""
       runner:
         description: >-
           Runner label. Default ubuntu-slim (about a third of the standard Linux
@@ -81,6 +90,7 @@ jobs:
         env:
           RESULTS: ${{ inputs.results }}
           ALLOW: ${{ inputs.allow-skipped }}
+          TREE_JOB: ${{ inputs.tree-tested-job }}
           ENFORCE: ${{ inputs.enforce }}
         run: |
           if ! jq -e 'type == "object"' >/dev/null 2>&1 <<< "$RESULTS"; then
@@ -88,14 +98,19 @@ jobs:
           elif [ "$(jq 'length' <<< "$RESULTS")" -eq 0 ]; then
             problems="results: no jobs (the caller job needs no quality jobs)"
           else
-            problems=$(jq -r --arg allow "$ALLOW" '
+            problems=$(jq -r --arg allow "$ALLOW" --arg tree "$TREE_JOB" '
               ($allow | [splits("[\\s,]+")] | map(select(. != ""))) as $allowed
+              | ($tree != "" and (.[$tree].result? == "success") and (.[$tree].outputs.tested? == "true")) as $tested
               | ([to_entries[]
                   | select(.value.result != "success")
-                  | select(.value.result != "skipped" or ((.key | IN($allowed[])) | not))
+                  | select(.value.result != "skipped" or (((.key | IN($allowed[])) or $tested) | not))
                   | "\(.key): \(.value.result)"]
-                + [$allowed[] as $id | select(has($id) | not) | "\($id): in allow-skipped but not in results"])
+                + [$allowed[] as $id | select(has($id) | not) | "\($id): in allow-skipped but not in results"]
+                + (if $tree != "" and (has($tree) | not) then ["\($tree): in tree-tested-job but not in results"] else [] end))
               | .[]' <<< "$RESULTS")
+          fi
+          if [ -n "$TREE_JOB" ] && [ -z "$problems" ]; then
+            jq -r --arg tree "$TREE_JOB" 'if .[$tree].outputs.tested == "true" then "Skips accepted: \($tree) found this tree already passed in its pull request." else empty end' <<< "$RESULTS"
           fi
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS" 2>/dev/null || true
           if [ -n "$problems" ]; then result=fail; else result=pass; fi

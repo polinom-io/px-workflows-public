@@ -25,6 +25,7 @@ jobs:
 | [`gate.yml`](.github/workflows/gate.yml) | Final `ci / gate` check: fails if any job it is given failed, was cancelled or was skipped (`gate` job) |
 | [`docs-numbering.yml`](.github/workflows/docs-numbering.yml) | Docs use section-numbered x.y.z items with no bullet lists (`check` job); `files` takes glob patterns. Caller example in the file header |
 | [`agent-trigger-gate.yml`](.github/workflows/agent-trigger-gate.yml) | Trust gate for workflows that run an AI agent: output `trusted` is true only for OWNER, MEMBER or COLLABORATOR authors with write access, or allowed bots; untrusted authors are skipped, never a failure (`gate` job). Caller example in the file header |
+| [`tree-tested.yml`](.github/workflows/tree-tested.yml) | On a push to main, output `tested=true` when the pushed tree already passed in the merged pull request, so the caller skips its quality jobs and the gate accepts it (`tree` job, `tree-tested-job` in gate.yml). See "Skip repeat runs on main" |
 | [`lockfiles-check.yml`](.github/workflows/lockfiles-check.yml) | Every dependency manifest is covered by a committed lockfile, listed in `.lockfiles.json` and updated by Dependabot (`check` job) |
 
 Inputs, required permissions and caller examples are in each file's header.
@@ -35,7 +36,7 @@ Jobs that run a caller's scripts, or this repo's scripts and tests, use a pinned
 
 | Image | Used by | Shell tools |
 |---|---|---|
-| `ubuntu-slim` | Tool-only jobs: security, pr-standard, gitignore, gate | bash 5.2 today (Ubuntu 24.04); not pinned, so these jobs run no caller scripts |
+| `ubuntu-slim` | Tool-only jobs: security, pr-standard, gitignore, gate, tree-tested | bash 5.2 today (Ubuntu 24.04); not pinned, so these jobs run no caller scripts |
 | `ubuntu-24.04` | lockfiles, docs-numbering, release-please, agent gate, ci-swift's decision job, and every script test in this repo | bash 5.2, shellcheck 0.9.0 (the shell floor) |
 | `ubuntu-26.04` | ci-node, ci-flutter, publish-node, publish-node-dry-run, ci-swift lint | bash 5.3 |
 | `macos-26` | ci-swift build and test | |
@@ -127,6 +128,39 @@ Documented cost skips (the only accepted `allow-skipped` uses):
 `ci-swift.yml` needs no entry: its `ci` job always runs, so the call reports `success` when macOS work is skipped by design.
 
 A repo with no quality jobs yet doesn't call the gate with empty `needs` (that fails); it needs a recorded exception instead.
+
+## Skip repeat runs on main
+
+After a squash merge, the push to main usually carries the exact tree the pull request's last run already tested. `tree-tested.yml` finds that run and outputs `tested=true`; the caller's quality jobs skip, and `gate.yml` with `tree-tested-job` accepts the skips only when that job succeeded with `tested=true`. Any other case, a lookup error included, runs the jobs as usual.
+
+```yaml
+jobs:
+  tree:
+    permissions:
+      actions: read          # the pull request's runs and jobs
+      checks: read           # the tree recorded on its pull request run
+      contents: read
+      pull-requests: read    # the merged pull request of the pushed commit
+    uses: polinom-io/px-workflows-public/.github/workflows/tree-tested.yml@<sha> # vX.Y.Z
+  test:
+    needs: tree
+    if: ${{ !cancelled() && needs.tree.outputs.tested != 'true' }}
+    # ...
+  ci:
+    needs: [tree, test]
+    if: always()
+    permissions:
+      contents: read
+    uses: polinom-io/px-workflows-public/.github/workflows/gate.yml@<sha> # vX.Y.Z
+    with:
+      results: ${{ toJSON(needs) }}
+      tree-tested-job: tree
+```
+
+1. How it decides: on `pull_request` it records the merge commit's tree as a `tree-tested` annotation on its own check run. On a push to the default branch it takes the merged pull request of the pushed commit (a squash merge, one parent) and looks for a successful `pull_request` run of the same workflow on the PR's final head, with no skipped job, whose recorded tree equals the pushed tree.
+2. Worth it only where the skipped jobs bill more than the lookup's one `ubuntu-slim` minute: a CI averaging over about 2 minutes per push. One-minute workflows gain nothing.
+3. Never skip with it: `security.yml`, release or deploy jobs, jobs that only run on main (ci-swift UI tests), or jobs a `paths` filter may skip on pull requests (ci-node with `paths` reports success without building).
+4. Repo-local CI can use it too; the caller job id must call `tree-tested.yml` directly, so its check reads `<id> / tree`.
 
 ## Lockfile coverage
 
