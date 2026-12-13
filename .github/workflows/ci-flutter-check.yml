@@ -20,6 +20,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A newer push to the same pull request cancels this run. Other events get a
+  # group of their own (run_id), so runs on main are never cancelled or queued.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   t-pass:
     permissions:
