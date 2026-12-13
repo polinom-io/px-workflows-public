@@ -39,7 +39,7 @@
 #     contents: read
 #   concurrency:
 #     group: ci-${{ github.event.pull_request.number || github.run_id }}
-#     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+#     cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 #   jobs:
 #     ios:
 #       permissions:
