@@ -66,6 +66,10 @@ name: agent-trigger-gate
 on:
   workflow_call:
     inputs:
+      timeout-minutes:
+        description: Job timeout in minutes; a hung job is billed up to this limit
+        type: number
+        default: 3
       allowed-bots:
         description: Bot logins allowed to trigger the agent, comma or newline separated (e.g. dependabot[bot])
         type: string
@@ -93,7 +97,7 @@ permissions:
 jobs:
   gate:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 5
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read
     outputs:

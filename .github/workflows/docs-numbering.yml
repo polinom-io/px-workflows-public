@@ -36,6 +36,10 @@ name: docs-numbering
 on:
   workflow_call:
     inputs:
+      timeout-minutes:
+        description: Job timeout in minutes; a hung job is billed up to this limit
+        type: number
+        default: 3
       files:
         description: Glob patterns of the files to check, one per line, relative to working-directory (** matches any depth)
         type: string
@@ -55,7 +59,7 @@ permissions:
 jobs:
   check:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 5
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read
     steps:

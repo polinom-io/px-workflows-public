@@ -40,6 +40,10 @@ name: gate
 on:
   workflow_call:
     inputs:
+      timeout-minutes:
+        description: Job timeout in minutes; a hung job is billed up to this limit
+        type: number
+        default: 3
       results:
         description: The caller's needs as JSON, from toJSON(needs)
         type: string
@@ -79,7 +83,7 @@ permissions:
 jobs:
   gate:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 5
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions: {}
     outputs:
       result: ${{ steps.check.outputs.result }}
