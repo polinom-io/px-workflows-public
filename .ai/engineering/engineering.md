@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.3.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v2.4.0. Managed centrally; don't edit it here. -->
 
 # Engineering standards
 
@@ -74,6 +74,8 @@ px-visibility: public
 1.4.23 `engineering/ai-agents.md`: before building, configuring or running an AI agent, adding a RAG index, proposing a learning for shared context, or running an agent above level 2 (section 6, autonomy).
 
 1.4.24 `engineering/ai-agents-internal.md` (private repos): together with `ai-agents.md`.
+
+1.4.25 AGENTS.md holds this list in a block between `px-ai-index` markers that the context sync rewrites on every run from the files it copied and the triggers above. Don't edit inside the block; a file the sync sends needs a 1.4.N trigger here first (CI checks it). Repo-owned `.ai/` files with no item here are listed as "no trigger yet": add one here or describe them outside the block.
 
 ## 2. Commits and PRs
 
