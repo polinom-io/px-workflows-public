@@ -43,10 +43,12 @@ Polinom.io rules are synced into `.ai/` and edited centrally, not here. Load the
 
 <!-- px-ai-index:start. Managed by the Polinom.io context sync from each file's trigger; don't edit inside. -->
 Always loaded (read them first if your harness has not):
+
 1. `.ai/global.md`
 2. `.ai/engineering/engineering.md`
 
 Read on demand, when the trigger applies:
+
 1. `.ai/engineering/tech-stacks/tech-stacks.md`: before writing or reviewing code.
 2. `.ai/engineering/ux-ui.md`: before designing or changing screens, flows, UI copy, accessibility or analytics events.
 3. `.ai/engineering/authentication.md`: before building sign-in, account recovery, passwords, sessions or admin access.
