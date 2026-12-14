@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.4.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v3.0.1. Managed centrally; don't edit it here. -->
 
 # Polinom.io — public company facts
 
@@ -20,3 +20,5 @@ px-visibility: public
 2.4 **Packages:** `@polinom-io` on GitHub Packages
 
 2.5 Internal details (accounts, people, infrastructure, data rules) are not in public repos. Ask a maintainer.
+
+2.6 **Currency and locale:** CLP. Dates as YYYY-MM-DD in files, DD-MM-YYYY in Spanish customer text.

@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.4.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v3.0.1. Managed centrally; don't edit it here. -->
 
 # UX/UI rules
 
@@ -85,6 +85,6 @@ px-visibility: public
 
 8.2 UX-65 Every user-visible string lives in the stack's translation files from the first commit, never in code; adding a language adds files, never code changes.
 
-8.3 UX-66 Numbers, currency, dates, times and plurals are formatted by the user's locale through the platform's formatting APIs, never by hand. `global.md` 2.3 sets the defaults for Chile.
+8.3 UX-66 Numbers, currency, dates, times and plurals are formatted by the user's locale through the platform's formatting APIs, never by hand. `company-public.md` 2.6 sets the defaults for Chile.
 
 8.4 UX-67 Layouts allow text 40% longer than the source language without truncation or overlap, and never place text inside images. Check the longest supported language before merging a UI PR.

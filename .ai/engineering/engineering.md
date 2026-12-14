@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.4.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v3.0.1. Managed centrally; don't edit it here. -->
 
 # Engineering standards
 
@@ -125,7 +125,7 @@ px-visibility: public
 
 5.1 Claude Code runs in the terminal and inside the IDEs Polinom.io uses: Xcode (iOS), Android Studio (Android), Visual Studio Code and Antigravity (web, Node, Flutter). The rules of this file, the data rules and each repo's AGENTS.md apply the same in every one.
 
-5.2 Use only the official integration for each IDE (Anthropic's extension or plugin, or the IDE vendor's built-in Claude support), signed in with the approved company account (global rule 2.9); the IDE's own GitHub account (for example Xcode Settings → Accounts) is the developer's account, never an org-admin account, with a token that has an expiry and only the scopes it needs (no `admin:public_key` once the SSH key is uploaded); installing or updating one follows the dependency rule (registry, maintainer, install scripts, look-alike names).
+5.2 Use only the official integration for each IDE (Anthropic's extension or plugin, or the IDE vendor's built-in Claude support), signed in with the approved company account (`data-and-security.md` 3.26); the IDE's own GitHub account (for example Xcode Settings → Accounts) is the developer's account, never an org-admin account, with a token that has an expiry and only the scopes it needs (no `admin:public_key` once the SSH key is uploaded); installing or updating one follows the dependency rule (registry, maintainer, install scripts, look-alike names).
 
 5.3 An IDE session shares the open files, selection and diagnostics with Claude: close files holding data above the level the account allows before asking, and never open `.env*` or key files in an IDE with Claude attached.
 
@@ -135,7 +135,7 @@ px-visibility: public
 
 5.6 Turn off any "share analytics or usage data with Anthropic" option in an IDE integration unless the owner decides otherwise for a stated reason (data minimisation); turn it back off after.
 
-5.7 The model rule (global rule 2.10) applies in IDEs: Sonnet is the default; switch to Opus for a planning, architecture or security-review task and back after. Never set Opus as an IDE's default model.
+5.7 The model rule (`ai-delegation.md` 2.3–2.5) applies in IDEs: Sonnet is the default; switch to Opus for a planning, architecture or security-review task and back after. Never set Opus as an IDE's default model.
 
 ## 6. Tracking work
 
@@ -193,6 +193,10 @@ px-visibility: public
 
 8.9 Legacy: `@polinom.io/*` on npmjs.org is frozen. When one of those packages next changes, republish it as `@polinom-io/<name>` on GitHub Packages and `npm deprecate` the old one.
 
+8.10 Exception to 8.1: the org's `.github` repo doesn't release (no release-please, tags or `CHANGELOG.md`). GitHub always applies its community health files, PR template and workflow templates from `main`, and nothing pins it to a version. Its PRs still follow section 2.
+
+8.11 Exception to 8.1: a repo that deploys only on a release (8.6) may make `build` commits produce a patch release, so dependency and build-tooling changes reach production without waiting for an unrelated `feat` or `fix`. List `build` as a visible section in `changelog-sections` of `release-please-config.json` (`{ "type": "build", "section": "Build and Dependencies" }`) and keep the other non-releasing types `"hidden": true`. Other repos keep 8.1; there, a dependency change that must ship is a `fix(deps):`.
+
 ## 9. CI/CD
 
 9.1 GitHub Actions only. Secrets in org/repo secrets, never in workflow files.
@@ -205,7 +209,7 @@ px-visibility: public
 
 9.5 Security scans: every repo calls the org's shared `security.yml` on pull requests, on push to `main` and on the org cadence, `cron: "0 6 * * 1"` (weekly, Monday 06:00 UTC). Don't pick another schedule.
 
-9.6 Required checks: an org ruleset requires `security / secrets`, `security / dependencies`, `pr-standard / check` and `ci / gate` on the default branch of every repo; there are no exemptions. Exceptions (a gate with no stack CI yet) are listed in px-infra with an issue and an expiry date.
+9.6 Required checks: an org ruleset requires `security / scan`, `pr-standard / check` and `ci / gate` on the default branch of every repo; there are no exemptions. Exceptions (a gate with no stack CI yet) are listed in px-infra with an issue and an expiry date.
 
 9.7 `ci / gate`: every repo's CI ends with a job `ci` that calls the shared `gate.yml` with `needs` on all its quality jobs, `if: always()`, `permissions: contents: read` and `results: ${{ toJSON(needs) }}`; the calling workflow has no `paths` filter. The gate fails on a failed or cancelled job, a skipped job not listed in `allow-skipped`, or an `allow-skipped` entry that is not in `needs`. Use `allow-skipped` only for deliberate skips (ci-node on draft PRs); the shared workflows' README "CI gate" section is the reference. What the gate covers is the repo's choice (lint, typecheck, test, build, `gitignore / check` where there is a `.gitignore`); when a job is added or renamed, add it to the gate's `needs` in the same PR.
 
@@ -216,6 +220,26 @@ px-visibility: public
 9.10 Jobs that run the repo's scripts pin the runner image (for example `ubuntu-26.04`), never `ubuntu-latest`, which moves silently to a new bash and shellcheck; the repo states in its README which runner runs its scripts.
 
 9.10.1 Review the pinned runner image every 6 months, as part of the quarterly roadmap review (13.6), and on any GitHub deprecation notice. Move to a new LTS image 2 to 4 months after it is generally available, with CI as the test. Keep the image name in the shared reusable workflows where possible, so the change lands there first and callers only bump the workflow version.
+
+9.10.2 `ubuntu-slim` is fine for jobs that run only pinned tools (scanners, linters, checks of the PR itself) and never the repo's or the caller's scripts; it saves a full runner. Jobs that run scripts keep the pinned image of 9.10.
+
+9.11 CI cost: GitHub bills private-repo minutes per job, each rounded up to the minute, with Windows at 2× and macOS at 10×; public repos run free but share the org's concurrent-job limit. Every new or changed workflow follows 9.11.N. The shared workflows apply these rules first, so callers inherit them by bumping the pinned version.
+
+9.11.1 Concurrency: every workflow triggered by `pull_request` sets `concurrency.group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}` and cancels in progress only for `pull_request` with action `synchronize`, so a new commit cancels the PR's outdated run. Cancelling on any PR event leaves bot PRs with cancelled required checks. Release, deploy and push-to-`main` runs never cancel in progress.
+
+9.11.2 Timeouts: every job sets `timeout-minutes`, about 2 to 3 times its usual duration; GitHub's default of 360 minutes lets a stuck job burn 6 hours. Shared workflows expose it as a `timeout-minutes` input with a default (3 for light checks, 10 for security, publish and Node CI, 15 for Flutter CI, 20 for Swift CI on macOS); callers set the input, never a job-level value of their own.
+
+9.11.3 Bundling: short checks that need the same runner and permissions run as steps of one job, not as separate jobs, because each job pays its own setup and a rounded-up minute. Split a job only when the parallel time saved, a different runner or a different permission set justifies it.
+
+9.11.4 Triggers: `pull_request` for PRs and `push` only on `main`, never both on feature branches, which runs everything twice. The only schedule is the security cron in 9.5. Heavy jobs skip draft PRs, and their workflow lists `ready_for_review` among its triggers.
+
+9.11.5 Caching: use the cache built into the setup actions (`setup-node` with `cache: pnpm`, `setup-uv` with `enable-cache`, the Flutter/fvm cache) instead of reinstalling on each run. Never add a separate cache action without the dependency review.
+
+9.11.6 Checkout and artifacts: `actions/checkout` keeps `fetch-depth: 1` unless the job needs history (secret scanning, release-please). Uploaded artifacts set `retention-days` (7 for PR builds) instead of the 90-day default.
+
+9.11.7 Expensive runners: macOS and Windows jobs (iOS builds, signing) don't run on every PR; they run on release, on `main` or with a label the owner sets. PRs run Linux checks only.
+
+9.11.8 Tree reuse: on push to `main`, a CI job longer than about 2 minutes skips its quality checks when the same tree already passed in the merged PR (the shared workflows' `tree-tested`). Security, release and deploy jobs, and jobs that run only on `main`, always run.
 
 ## 10. Human setup steps
 
@@ -237,13 +261,13 @@ px-visibility: public
 
 12.1 Moved to `coding-standards.md` section 6.
 
-12.2 Tests and fixtures use synthetic data only (`global.md` rule 2.6).
+12.2 Tests and fixtures use synthetic data only (`global.md` rule 2.3).
 
 ## 13. Roadmap
 
 13.1 Every repo has a `ROADMAP.md` at its root with its planned initiatives, pilots and ideas. Org-wide or cross-repo items go in the `ROADMAP.md` of the shared AI context repository.
 
-13.2 Item format: `## N. Title`, then a line `Status: <status>. Tracking: #<issue>.` (add `Source:` with a link and read date when it comes from outside), then numbered `N.k` and `N.k.j` steps: scope, steps, guardrails, decision point. Items are only added at the end and never renumbered (global rule 2.11).
+13.2 Item format: `## N. Title`, then a line `Status: <status>. Tracking: #<issue>.` (add `Source:` with a link and read date when it comes from outside), then numbered `N.k` and `N.k.j` steps: scope, steps, guardrails, decision point. Items are only added at the end and never renumbered (global rule 2.8).
 
 13.3 Status is one of `idea`, `proposed`, `active`, `done`, `dropped`. Update it when the item starts, ends or is dropped; a dropped item keeps its number and says why.
 

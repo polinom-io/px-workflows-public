@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v2.4.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v3.0.1. Managed centrally; don't edit it here. -->
 
 # Testing guidelines: security
 
@@ -11,9 +11,13 @@ px-visibility: public
 
 ## 2. Always, in CI
 
-2.1 `security / secrets` (gitleaks, full history) and `security / dependencies` (OSV-Scanner; `pnpm audit --audit-level high` in pnpm repos) are required checks. A high or critical finding fails the PR; never bypass or mute it without an issue that records the accepted risk and its expiry.
+2.1 `security / scan` is a required check: Betterleaks over the full git history and OSV-Scanner over every lockfile (fails at CVSS 7 or higher), as two steps of one job. pnpm repos also run `pnpm audit --audit-level high` in their stack CI (`ci-node.yml`), which `ci / gate` requires. A high or critical finding fails the PR; never bypass or mute it without an issue that records the accepted risk and its expiry.
 
 2.2 Lint and typecheck with the stack's security rules on.
+
+2.3 A secrets-scan false positive goes into `.gitleaksignore` only after a person has reviewed it: one fingerprint per entry, with a comment above it giving the date, the reason and who reviewed it (a role). Never ignore a whole path or rule, and never rewrite history for a false positive. A real secret is rotated first (`global.md` 2.2), then removed.
+
+2.4 The secrets scan reads the full history of the checked-out ref on pull requests and pushes, and every ref on the weekly run. A finding in older history therefore turns every PR red, not only `main`: fix it the same day (2.3) rather than merging around it.
 
 ## 3. Per change, written by the author or agent
 

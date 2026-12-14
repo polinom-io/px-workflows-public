@@ -13,6 +13,10 @@ The body must come from a file
 The path may use ~, $VAR or ${VAR} (from the environment or assigned earlier in the
 same command); relative paths resolve against the session's cwd.
 
+It also checks the provenance lines of context/engineering/ai-agents.md 10.1, which CI
+can't: it doesn't know which harness wrote the PR. Claude Code sends the session id
+with every event, so `Agent-Session: none` is refused there.
+
 A guardrail, not a security boundary: CI stays the real check.
 Exit 2 blocks the tool call and shows stderr to the agent; exit 0 allows it.
 """
@@ -23,7 +27,7 @@ import shlex
 import sys
 
 TEMPLATE = "gh api repos/polinom-io/.github/contents/.github/pull_request_template.md --jq .content | base64 -d"
-PR_STANDARD_REF = "polinom-io/px-workflows-public@v0.16.0 (5df1db95774f1899967f0b83e7e049f43c534269)"
+PR_STANDARD_REF = "polinom-io/px-workflows-public@v0.18.1 (ca58b7cd6adc7546a4172079829ab75447f75f75)"
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pr-standard.json"), encoding="utf-8") as _f:
     STANDARD = json.load(_f)
 TITLE, BODY, MESSAGES = STANDARD["title"], STANDARD["body"], STANDARD["messages"]
@@ -61,6 +65,44 @@ def body_problems(body):
     for entry in BODY["checklist_keywords"]:
         if not any(entry["keyword"] in l for l in items):
             problems.append(MESSAGES["checklist_missing"].format(label=entry["label"]))
+    return problems
+
+
+PROVENANCE = ("Agent", "Agent-Session", "Autonomy")
+# Model id as the harness gives it (ai-agents.md 10.1): (shape for the message, pattern) per harness.
+CLAUDE_ID = ("claude-...", re.compile(r"claude-[a-z0-9-]+"))
+GEMINI_ID = ("gemini-...", re.compile(r"gemini-[a-z0-9.-]+"))
+MODEL_IDS = {
+    "claude-code": CLAUDE_ID,
+    "claude-ai": CLAUDE_ID,
+    "antigravity": GEMINI_ID,
+    "gemini-gem": GEMINI_ID,
+    # OpenCode's own <provider>/<model>:<tag>, with a pinned tag: `latest` moves under the same name.
+    "opencode": ("<provider>/<model>:<tag>, tag not latest",
+                 re.compile(r"[a-z0-9-]+/[a-z0-9._-]+:(?!latest$)[A-Za-z0-9._-]+")),
+}
+
+
+def provenance_problems(body, session_id):
+    """ai-agents.md 10.1: Agent, Agent-Session and Autonomy lines, the last of each counting."""
+    found = {}
+    for line in body.split("\n"):
+        m = re.match(r"^(Agent|Agent-Session|Autonomy):\s*(.*?)\s*$", line)
+        if m:
+            found[m.group(1)] = m.group(2)
+    missing = [k for k in PROVENANCE if not found.get(k)]
+    if missing:
+        return [f"Provenance line(s) missing: {', '.join(missing)}. End the body with Agent:, "
+                "Agent-Session: and Autonomy: (context/engineering/ai-agents.md 10.1)"]
+    problems = []
+    harness, _, model = found["Agent"].partition("/")
+    if harness in MODEL_IDS and not MODEL_IDS[harness][1].fullmatch(model):
+        problems.append(f"Agent model '{model}' must be the model id as {harness} gives it "
+                        f"({MODEL_IDS[harness][0]}; e.g. claude-code/claude-opus-5-5, "
+                        "opencode/ollama/gemma4:e4b-it-q4_K_M), never a short or display name (ai-agents.md 10.1)")
+    if harness == "claude-code" and found["Agent-Session"].lower() == "none" and session_id:
+        problems.append(f"Agent-Session is none, but this Claude Code session's id is {session_id}: "
+                        f"write 'Agent-Session: {session_id}' (ai-agents.md 10.1; id only in public repos, 10.2)")
     return problems
 
 
@@ -210,7 +252,7 @@ def finish(problems, title, body_file, inline, create, shell):
         problems.append("Inline body can't be checked; write it to a file and pass --body-file <file> (gh api: -F body=@<file>)")
     elif body_file is not None:
         body, err = read_file(body_file, shell)
-        problems += [err] if err else body_problems(body)
+        problems += [err] if err else body_problems(body) + provenance_problems(body, shell.get("session_id"))
     elif create:
         problems.append("No body given; write it to a file and pass --body-file <file>")
     return problems
@@ -221,6 +263,7 @@ def main():
         event = json.load(sys.stdin)
         command = event.get("tool_input", {}).get("command", "")
         cwd = event.get("cwd") or ""
+        session_id = event.get("session_id") or ""
     except (ValueError, AttributeError):
         return 0
     if not re.search(r"\bgh\s+(pr\s+(create|edit)|api\b.*pulls)", command):
@@ -230,7 +273,7 @@ def main():
         problems = ["Command can't be parsed (heredoc or $(...) body?); write the body to a file and pass --body-file <file>"]
     else:
         problems, checked = [], False
-        shell = {"vars": {}, "cwd": cwd}
+        shell = {"vars": {}, "cwd": cwd, "session_id": session_id}
         for s in segs:
             # Leading NAME=value words: a bare assignment (B=...; gh ...) or a per-command prefix.
             while s and ASSIGNMENT.match(s[0]):
