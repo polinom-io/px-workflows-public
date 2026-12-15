@@ -34,6 +34,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci-flutter.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/flutter-app
       coverage-min: 80
       enforce: false
@@ -43,6 +44,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci-flutter.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/flutter-app
       flutter-version-file: pubspec.yaml
       test-paths: test/price_test.dart
@@ -53,6 +55,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci-flutter.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/flutter-app-format
       enforce: false
 
@@ -61,6 +64,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci-flutter.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/flutter-app-analyze
       enforce: false
 
@@ -69,6 +73,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci-flutter.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/flutter-app
       test-paths: test/partial_test.dart
       coverage-min: 80
@@ -79,6 +84,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci-flutter.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/flutter-app
       enforce: false
       test-draft: true

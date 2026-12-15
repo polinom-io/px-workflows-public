@@ -127,8 +127,36 @@ jobs:
       tree-tested-job: tree
       enforce: false
 
+  t-release-pr:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"lint":{"result":"success","outputs":{}},"test":{"result":"skipped","outputs":{}}}'
+      test-release-pr: true
+      enforce: false
+
+  t-release-pr-off:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"lint":{"result":"success","outputs":{}},"test":{"result":"skipped","outputs":{}}}'
+      test-release-pr: true
+      skip-release-pr: false
+      enforce: false
+
+  t-release-pr-failure:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gate.yml
+    with:
+      results: '{"lint":{"result":"failure","outputs":{}},"test":{"result":"skipped","outputs":{}}}'
+      test-release-pr: true
+      enforce: false
+
   assert:
-    needs: [t-all-success, t-failure, t-cancelled, t-skipped, t-skipped-allowed, t-allow-unknown, t-empty, t-not-json, t-tree-tested, t-tree-not-tested, t-tree-failed, t-tree-unknown]
+    needs: [t-all-success, t-failure, t-cancelled, t-skipped, t-skipped-allowed, t-allow-unknown, t-empty, t-not-json, t-tree-tested, t-tree-not-tested, t-tree-failed, t-tree-unknown, t-release-pr, t-release-pr-off, t-release-pr-failure]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -155,11 +183,16 @@ jobs:
           TREE_FAIL_P: ${{ needs.t-tree-failed.outputs.problems }}
           TREE_UNKNOWN: ${{ needs.t-tree-unknown.outputs.result }}
           TREE_UNKNOWN_P: ${{ needs.t-tree-unknown.outputs.problems }}
+          REL_OK: ${{ needs.t-release-pr.outputs.result }}
+          REL_OFF: ${{ needs.t-release-pr-off.outputs.result }}
+          REL_OFF_P: ${{ needs.t-release-pr-off.outputs.problems }}
+          REL_FAIL: ${{ needs.t-release-pr-failure.outputs.result }}
+          REL_FAIL_P: ${{ needs.t-release-pr-failure.outputs.problems }}
         run: |
           fail=0
           check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
           has() { case "$2" in *"$3"*) echo "ok   $1";; *) echo "::error::$1: '$3' not in '$2'"; fail=1;; esac; }
-          check "all test jobs succeed" "$JOBS" "success success success success success success success success success success success success"
+          check "all test jobs succeed" "$JOBS" "success success success success success success success success success success success success success success success"
           check "all success passes" "$OK" "pass"
           check "failure fails" "$FAIL" "fail"
           has "failure: job named" "$FAIL_P" "test: failure"
@@ -178,4 +211,9 @@ jobs:
           has "tree job failed: both named" "$TREE_FAIL_P" "tree: failure"
           check "unknown tree-tested-job fails" "$TREE_UNKNOWN" "fail"
           has "unknown tree job: named" "$TREE_UNKNOWN_P" "tree: in tree-tested-job but not in results"
+          check "release PR: skips pass" "$REL_OK" "pass"
+          check "release PR, skip-release-pr false: skip fails" "$REL_OFF" "fail"
+          has "release PR off: job named" "$REL_OFF_P" "test: skipped"
+          check "release PR: a failure still fails" "$REL_FAIL" "fail"
+          has "release PR failure: job named" "$REL_FAIL_P" "lint: failure"
           exit "$fail"

@@ -6,7 +6,9 @@
 #   - failed or was cancelled;
 #   - was skipped, unless its id is listed in `allow-skipped`, or the job named
 #     in `tree-tested-job` (a tree-tested.yml call) succeeded with output
-#     tested=true (the pushed tree already passed in its pull request);
+#     tested=true (the pushed tree already passed in its pull request), or the
+#     run is a release-please pull request (branch release-please--*, opened
+#     and last updated by a GitHub App; `skip-release-pr`, on by default);
 # and when `results` is empty or not JSON, or `allow-skipped` or
 # `tree-tested-job` names a job that is not in `results` (a typo would
 # otherwise hide a skip).
@@ -65,6 +67,17 @@ on:
           never the caller's scripts. Pass a pinned image (ubuntu-24.04) if a job needs more
         type: string
         default: ubuntu-slim
+      skip-release-pr:
+        description: >-
+          Accept skipped jobs on a release-please pull request (branch
+          release-please--*, opened and last updated by a GitHub App), where the
+          shared workflows skip their checks. false: no such exception
+        type: boolean
+        default: true
+      test-release-pr:
+        description: For this repo's tests only. Behave as on a release-please pull request
+        type: boolean
+        default: false
       enforce:
         description: Fail the job when the gate fails. false only reports, for this repo's tests
         type: boolean
@@ -95,6 +108,7 @@ jobs:
           RESULTS: ${{ inputs.results }}
           ALLOW: ${{ inputs.allow-skipped }}
           TREE_JOB: ${{ inputs.tree-tested-job }}
+          RELEASE_PR: ${{ inputs.skip-release-pr && (inputs.test-release-pr || (startsWith(github.head_ref, 'release-please--') && github.event.pull_request.user.type == 'Bot' && github.event.sender.type == 'Bot')) }}
           ENFORCE: ${{ inputs.enforce }}
         run: |
           if ! jq -e 'type == "object"' >/dev/null 2>&1 <<< "$RESULTS"; then
@@ -102,12 +116,13 @@ jobs:
           elif [ "$(jq 'length' <<< "$RESULTS")" -eq 0 ]; then
             problems="results: no jobs (the caller job needs no quality jobs)"
           else
-            problems=$(jq -r --arg allow "$ALLOW" --arg tree "$TREE_JOB" '
+            problems=$(jq -r --arg allow "$ALLOW" --arg tree "$TREE_JOB" --arg release "$RELEASE_PR" '
               ($allow | [splits("[\\s,]+")] | map(select(. != ""))) as $allowed
               | ($tree != "" and (.[$tree].result? == "success") and (.[$tree].outputs.tested? == "true")) as $tested
+              | ($release == "true") as $release_pr
               | ([to_entries[]
                   | select(.value.result != "success")
-                  | select(.value.result != "skipped" or (((.key | IN($allowed[])) or $tested) | not))
+                  | select(.value.result != "skipped" or (((.key | IN($allowed[])) or $tested or $release_pr) | not))
                   | "\(.key): \(.value.result)"]
                 + [$allowed[] as $id | select(has($id) | not) | "\($id): in allow-skipped but not in results"]
                 + (if $tree != "" and (has($tree) | not) then ["\($tree): in tree-tested-job but not in results"] else [] end))
@@ -115,6 +130,9 @@ jobs:
           fi
           if [ -n "$TREE_JOB" ] && [ -z "$problems" ]; then
             jq -r --arg tree "$TREE_JOB" 'if .[$tree].outputs.tested == "true" then "Skips accepted: \($tree) found this tree already passed in its pull request." else empty end' <<< "$RESULTS"
+          fi
+          if [ "$RELEASE_PR" = true ] && [ -z "$problems" ]; then
+            echo "Skips accepted: release-please pull request opened and updated by a GitHub App."
           fi
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS" 2>/dev/null || true
           if [ -n "$problems" ]; then result=fail; else result=pass; fi
