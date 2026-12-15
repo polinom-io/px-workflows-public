@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.19.0](https://github.com/polinom-io/px-workflows-public/compare/v0.18.1...v0.19.0) (2026-12-15)
+
+
+### Features
+
+* **ci-flutter:** skip draft pull requests ([#84](https://github.com/polinom-io/px-workflows-public/issues/84)) ([eedbdf4](https://github.com/polinom-io/px-workflows-public/commit/eedbdf4a0c460b03701dedf45858ec6e12c0a669))
+* **ci:** skip checks on release-please pull requests ([#86](https://github.com/polinom-io/px-workflows-public/issues/86)) ([e693cc3](https://github.com/polinom-io/px-workflows-public/commit/e693cc3d309a3d8ab158bdadd234a6c69848ce47))
+* **release-please:** run on ubuntu-slim by default ([#85](https://github.com/polinom-io/px-workflows-public/issues/85)) ([a3caea4](https://github.com/polinom-io/px-workflows-public/commit/a3caea41313209e0a01cf5d1a1dec6d0e5268185))
+
 ## [0.18.1](https://github.com/polinom-io/px-workflows-public/compare/v0.18.0...v0.18.1) (2026-12-13)
 
 
