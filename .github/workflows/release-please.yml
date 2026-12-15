@@ -39,9 +39,12 @@ on:
         type: number
         default: 5
       runner:
-        description: Runner label. Pin an image version, never -latest or -slim; default ubuntu-24.04 (bash 5.2, the shell floor); override if a job needs more
+        description: >-
+          Runner label. Default ubuntu-slim (about a third of the standard Linux
+          rate): this job runs only two pinned actions and no scripts. Pass a
+          pinned image (ubuntu-24.04) if a job needs more
         type: string
-        default: ubuntu-24.04
+        default: ubuntu-slim
       app-client-id:
         description: Client ID (or App ID) of the GitHub App that release-please acts as
         type: string
