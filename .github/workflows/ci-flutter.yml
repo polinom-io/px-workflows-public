@@ -18,14 +18,22 @@
 # add a secret input (a GitHub App installation token, read-only) before using
 # one.
 #
+# Draft PRs: the job is skipped, which counts as passing for a required check;
+# list the calling job in the gate's `allow-skipped`. Add `ready_for_review` to
+# the caller's pull_request types so CI runs when the PR leaves draft.
+#
 # Caller example (pin this workflow by full commit SHA):
 #
 #   on:
 #     pull_request:
+#       types: [opened, synchronize, reopened, ready_for_review]
 #     push:
 #       branches: [main]
 #   permissions:
 #     contents: read
+#   concurrency:
+#     group: ci-${{ github.event.pull_request.number || github.run_id }}
+#     cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 #   jobs:
 #     build:
 #       permissions:
@@ -37,7 +45,7 @@
 #         coverage-min: 80
 #     ci:
 #       needs: [build]
-#       ...   # the gate.yml caller; see the README "CI gate" section
+#       ...   # the gate.yml caller with allow-skipped: build; see the README "CI gate" section
 name: ci-flutter
 
 on:
@@ -75,6 +83,10 @@ on:
           for this repo's tests: every check runs and the outcomes are outputs
         type: boolean
         default: true
+      test-draft:
+        description: For this repo's tests only. Behave as on a draft PR (the job is skipped)
+        type: boolean
+        default: false
     outputs:
       format:
         description: Outcome of the format check (success, failure or skipped)
@@ -97,6 +109,8 @@ permissions:
 
 jobs:
   build:
+    # Draft PRs skip the whole job, so no runner minutes are spent.
+    if: github.event.pull_request.draft != true && !inputs.test-draft
     runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
