@@ -74,8 +74,17 @@ jobs:
       coverage-min: 80
       enforce: false
 
+  t-draft:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-flutter.yml
+    with:
+      working-directory: test/fixtures/flutter-app
+      enforce: false
+      test-draft: true
+
   assert:
-    needs: [t-pass, t-pubspec-version, t-format, t-analyze, t-coverage-low]
+    needs: [t-pass, t-pubspec-version, t-format, t-analyze, t-coverage-low, t-draft]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -98,6 +107,8 @@ jobs:
           ANALYZE: ${{ needs.t-analyze.outputs.format }} ${{ needs.t-analyze.outputs.analyze }}
           LOW: ${{ needs.t-coverage-low.outputs.test }} ${{ needs.t-coverage-low.outputs.coverage }}
           LOW_COV: ${{ needs.t-coverage-low.outputs.line-coverage }}
+          DRAFT: ${{ needs.t-draft.result }}
+          DRAFT_FORMAT: ${{ needs.t-draft.outputs.format }}
         run: |
           fail=0
           check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
@@ -109,4 +120,6 @@ jobs:
           check "type error: format passes, analyze fails" "$ANALYZE" "success failure"
           check "coverage below floor: tests pass, floor fails" "$LOW" "success failure"
           check "coverage below floor: measured value" "$LOW_COV" "50.0"
+          case "$DRAFT" in success|skipped) echo "ok   draft: not failed ($DRAFT)";; *) echo "::error::draft: got '$DRAFT'"; fail=1;; esac
+          check "draft: job skipped (no format outcome)" "$DRAFT_FORMAT" ""
           exit "$fail"
