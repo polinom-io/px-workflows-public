@@ -39,6 +39,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/security.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       gitleaks: false
       osv-path: test/fixtures/osv-vulnerable
       osv-enforce: false
@@ -48,6 +49,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/security.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       gitleaks: false
       osv-path: test/fixtures/osv-vulnerable
       osv-min-cvss: 10.1   # above any CVSS score
@@ -92,11 +94,20 @@ jobs:
           THRESH_FINDINGS: ${{ needs.osv-threshold.outputs.osv-findings }}
           THRESH_HIGH: ${{ needs.osv-threshold.outputs.osv-high }}
           JOB_RESULTS: ${{ needs.security.result }} ${{ needs.osv-detects.result }} ${{ needs.osv-threshold.result }} ${{ needs.secrets-scope.result }}
+          # On a release-please PR the repo scan (security / scan) skips by design.
+          RELEASE_PR: ${{ startsWith(github.head_ref, 'release-please--') && github.event.pull_request.user.type == 'Bot' && github.event.sender.type == 'Bot' }}
         run: |
           fail=0
           check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
-          check "all scan jobs succeed" "$JOB_RESULTS" "success success success success"
-          check "repo scan skips (no lockfiles)" "$SELF_RESULT" "skipped"
+          if [ "$RELEASE_PR" = true ]; then
+            read -r r_self r_detect r_thresh r_scope <<< "$JOB_RESULTS"
+            case "$r_self" in success|skipped) echo "ok   release PR: repo scan call reports '$r_self'";; *) echo "::error::release PR: repo scan call got '$r_self'"; fail=1;; esac
+            check "release PR: repo scan job skipped (no OSV outcome)" "$SELF_RESULT" ""
+            check "fixture scan jobs succeed" "$r_detect $r_thresh $r_scope" "success success success"
+          else
+            check "all scan jobs succeed" "$JOB_RESULTS" "success success success success"
+            check "repo scan skips (no lockfiles)" "$SELF_RESULT" "skipped"
+          fi
           check "fixture: vulnerabilities found" "$DETECT_RESULT" "found"
           if [ "${DETECT_HIGH:-0}" -gt 0 ]; then echo "ok   fixture: $DETECT_HIGH group(s) at CVSS >= 7"; else echo "::error::fixture: expected findings at CVSS >= 7, got ${DETECT_HIGH:-none}"; fail=1; fi
           if [ "${THRESH_FINDINGS:-0}" -gt 0 ]; then echo "ok   threshold: $THRESH_FINDINGS finding(s) parsed"; else echo "::error::threshold: expected parsed findings, got ${THRESH_FINDINGS:-none}"; fail=1; fi

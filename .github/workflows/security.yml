@@ -34,6 +34,13 @@ name: security
 on:
   workflow_call:
     inputs:
+      skip-release-pr:
+        description: >-
+          Skip this job on a release-please pull request (branch release-please--*,
+          opened and last updated by a GitHub App): it reruns checks on a tree the
+          default branch already tested. A human push or edit runs it. false: always run
+        type: boolean
+        default: true
       timeout-minutes:
         description: Job timeout in minutes; a hung job is billed up to this limit
         type: number
@@ -87,7 +94,7 @@ env:
 
 jobs:
   scan:
-    if: inputs.gitleaks || inputs.osv-scan
+    if: ${{ (inputs.gitleaks || inputs.osv-scan) && !(inputs.skip-release-pr && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.user.type == 'Bot' && github.event.sender.type == 'Bot') }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:

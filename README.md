@@ -168,6 +168,15 @@ jobs:
 3. Never skip with it: `security.yml`, release or deploy jobs, jobs that only run on main (ci-swift UI tests), or jobs a `paths` filter may skip on pull requests (ci-node with `paths` reports success without building).
 4. Repo-local CI can use it too; the caller job id must call `tree-tested.yml` directly, so its check reads `<id> / tree`.
 
+## Skip checks on release pull requests
+
+A release-please pull request changes only the changelog, the manifest and version files on a tree the default branch already tested, and release-please updates it after every merge, which reruns every check. ci-node, ci-flutter, docs-numbering, gitignore-check, lockfiles-check, pr-standard and security skip their job on it, and `gate.yml` accepts those skips, so callers get this by bumping the pinned version.
+
+1. The skip needs all three: the head branch starts with `release-please--`, the pull request was opened by a GitHub App (`user.type == 'Bot'`) and the event was sent by a GitHub App. A human push or edit on the release branch runs every check; a branch name alone never skips anything.
+2. A skipped job passes a required check, so the release PR stays mergeable; the calling job (for example `security / scan`) reports `skipped` or `success`, and `ci / gate` passes.
+3. security still runs on push to the default branch and on the weekly schedule, so the merged release tree is scanned. On that push, `tree-tested` finds skipped jobs in the release PR run and returns `tested=false`, so the default branch runs every check before release-please tags.
+4. Opt out per call with `skip-release-pr: false` (and the same input on `gate.yml` to drop its exception), for example where a release PR changes more than version files.
+
 ## Lockfile coverage
 
 `lockfiles-check.yml` checks that every dependency manifest in a repo has a committed lockfile, a frozen install command and a Dependabot update. It is built for monorepos with several ecosystems and several lockfiles per ecosystem, and needs no network and no install.

@@ -34,6 +34,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/gitignore-check.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/gitignore/valid
       enforce: false
 
@@ -42,6 +43,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/gitignore-check.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/gitignore/no-snippets-dir
       enforce: false
 
@@ -50,6 +52,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/gitignore-check.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/gitignore/negation-in-snippet
       enforce: false
 
@@ -58,6 +61,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/gitignore-check.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/gitignore/secrets-not-last
       enforce: false
 
@@ -66,6 +70,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/gitignore-check.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/gitignore/missing-header
       enforce: false
 
@@ -74,6 +79,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/gitignore-check.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       working-directory: test/fixtures/gitignore/negation-after-secrets
       enforce: false
 

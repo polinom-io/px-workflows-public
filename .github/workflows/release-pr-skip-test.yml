@@ -1,0 +1,57 @@
+# Tests that the shared workflows skip release-please pull requests under one
+# identical condition (test/release-pr/parity.sh). gate-check.yml tests the gate
+# side; security-check.yml asserts the skip live on this repo's release PRs.
+name: release-pr-skip-test
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ci-node.yml
+      - .github/workflows/ci-flutter.yml
+      - .github/workflows/docs-numbering.yml
+      - .github/workflows/gitignore-check.yml
+      - .github/workflows/lockfiles-check.yml
+      - .github/workflows/pr-standard.yml
+      - .github/workflows/security.yml
+      - .github/workflows/gate.yml
+      - .github/workflows/security-check.yml
+      - .github/workflows/release-pr-skip-test.yml
+      - test/release-pr/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ci-node.yml
+      - .github/workflows/ci-flutter.yml
+      - .github/workflows/docs-numbering.yml
+      - .github/workflows/gitignore-check.yml
+      - .github/workflows/lockfiles-check.yml
+      - .github/workflows/pr-standard.yml
+      - .github/workflows/security.yml
+      - .github/workflows/gate.yml
+      - .github/workflows/security-check.yml
+      - .github/workflows/release-pr-skip-test.yml
+      - test/release-pr/**
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new commit on the same pull request (synchronize) cancels this run; other
+  # pull_request events for the same head queue, so no required check is left
+  # cancelled on the current head. Other events get a group of their own
+  # (run_id), so runs on main are never cancelled or queued.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Same release PR condition everywhere
+        run: bash test/release-pr/parity.sh

@@ -42,6 +42,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/pr-standard.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       test-mode: true
       test-title: "feat(api)!: add invoice export"
       test-body: |
@@ -72,6 +73,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/pr-standard.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       test-mode: true
       test-title: "fix: handle empty input"
       test-body: |
@@ -92,6 +94,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/pr-standard.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       test-mode: true
       test-title: "fix: handle empty input"
       test-body: |
@@ -113,6 +116,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/pr-standard.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       test-mode: true
       test-title: "Feat: Add a deliberately long description that goes well past the seventy-two character limit."
       test-author-type: Bot
@@ -122,6 +126,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/pr-standard.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       test-mode: true
       test-title: "docs(context): sync shared ai context v1.2.3"
       test-body: ""
@@ -131,6 +136,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/pr-standard.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       test-mode: true
       test-title: "chore(main): release 1.2.3"
       test-author-type: Bot

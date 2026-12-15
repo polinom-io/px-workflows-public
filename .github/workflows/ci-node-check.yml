@@ -35,6 +35,7 @@ jobs:
       packages: read
     uses: ./.github/workflows/ci-node.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       test-mode: true
       test-draft: true
       paths: src/*
@@ -45,6 +46,7 @@ jobs:
       packages: read
     uses: ./.github/workflows/ci-node.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       test-mode: true
       paths: |
         src/*
@@ -60,6 +62,7 @@ jobs:
       packages: read
     uses: ./.github/workflows/ci-node.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       test-mode: true
       paths: |
         src/*
@@ -74,6 +77,7 @@ jobs:
       packages: read
     uses: ./.github/workflows/ci-node.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       test-mode: true
       test-changed-files: README.md
 
@@ -83,6 +87,7 @@ jobs:
       packages: read
     uses: ./.github/workflows/ci-node.yml
     with:
+      skip-release-pr: false   # tests run on release PRs too
       root-directory: test/fixtures/node-monorepo
       working-directory: test/fixtures/node-monorepo/packages/a
       typecheck-script: ""
