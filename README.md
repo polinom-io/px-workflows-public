@@ -36,8 +36,8 @@ Jobs that run a caller's scripts, or this repo's scripts and tests, use a pinned
 
 | Image | Used by | Shell tools |
 |---|---|---|
-| `ubuntu-slim` | Tool-only jobs: security, pr-standard, gitignore, gate, tree-tested | bash 5.2 today (Ubuntu 24.04); not pinned, so these jobs run no caller scripts |
-| `ubuntu-24.04` | lockfiles, docs-numbering, release-please, agent gate, ci-swift's decision job, and every script test in this repo | bash 5.2, shellcheck 0.9.0 (the shell floor) |
+| `ubuntu-slim` | Tool-only jobs: security, pr-standard, gitignore, gate, tree-tested, release-please | bash 5.2 today (Ubuntu 24.04); not pinned, so these jobs run no caller scripts |
+| `ubuntu-24.04` | lockfiles, docs-numbering, agent gate, ci-swift's decision job, and every script test in this repo | bash 5.2, shellcheck 0.9.0 (the shell floor) |
 | `ubuntu-26.04` | ci-node, ci-flutter, publish-node, publish-node-dry-run, ci-swift lint | bash 5.3 |
 | `macos-26` | ci-swift build and test | |
 
