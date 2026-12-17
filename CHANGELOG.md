@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/polinom-io/px-workflows-public/compare/v0.20.1...v0.21.0) (2026-12-17)
+
+
+### Features
+
+* **ios-signing:** require signed targets to reach Signing.xcconfig ([#97](https://github.com/polinom-io/px-workflows-public/issues/97)) ([6c79f8d](https://github.com/polinom-io/px-workflows-public/commit/6c79f8d1096a8b684762eb41ca125d653e9df698))
+
 ## [0.20.1](https://github.com/polinom-io/px-workflows-public/compare/v0.20.0...v0.20.1) (2026-12-17)
 
 
