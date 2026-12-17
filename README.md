@@ -14,7 +14,7 @@ jobs:
 | Workflow | Purpose |
 |---|---|
 | [`ci-node.yml`](.github/workflows/ci-node.yml) | pnpm + Node CI: typecheck, lint, test, build (each optional), `pnpm audit --audit-level high`. Skips draft PRs; optional `paths` skips the build on PRs with no relevant change; the caller cancels superseded PR runs (see the file header). In a pnpm workspace, `root-directory` points at the workspace root |
-| [`ci-swift.yml`](.github/workflows/ci-swift.yml) | iOS/Xcode CI built around macOS cost: an ubuntu gate (drafts, `paths`, no schedules, optional swift format lint), then build + unit tests on PRs and build + UI tests on main on one simulator; require `<caller job> / ci` |
+| [`ci-swift.yml`](.github/workflows/ci-swift.yml) | iOS/Xcode CI built around macOS cost: an ubuntu gate (drafts, `paths`, the `macos` label, no schedules, optional swift format lint), then build + unit tests on PRs that carry the `macos` label and build + unit + UI tests on main, on one simulator; require `<caller job> / ci` |
 | [`ci-flutter.yml`](.github/workflows/ci-flutter.yml) | Flutter CI: `pub get --enforce-lockfile`, `dart format`, `flutter analyze`, `flutter test --coverage` and an optional line-coverage floor (`coverage-min`), with the Flutter version pinned in `.fvmrc` or pubspec.yaml (`build` job). Skips draft PRs. Git dependencies in private repos are not supported yet; see the file header |
 | [`release-please.yml`](.github/workflows/release-please.yml) | Release PRs and tags with a GitHub App token |
 | [`publish-node.yml`](.github/workflows/publish-node.yml) | Publish a release tag to GitHub Packages after the CI gates, an optional `check-script` and with `access` |
@@ -168,7 +168,7 @@ jobs:
 
 1. How it decides: on `pull_request` it records the merge commit's tree as a `tree-tested` annotation on its own check run. On a push to the default branch it takes the merged pull request of the pushed commit (a squash merge, one parent) and looks for a successful `pull_request` run of the same workflow on the PR's final head, with no skipped job, whose recorded tree equals the pushed tree.
 2. Worth it only where the skipped jobs bill more than the lookup's one `ubuntu-slim` minute: a CI averaging over about 2 minutes per push. One-minute workflows gain nothing.
-3. Never skip with it: `security.yml`, release or deploy jobs, jobs that only run on main (ci-swift UI tests), or jobs a `paths` filter may skip on pull requests (ci-node with `paths` reports success without building).
+3. Never skip with it: `security.yml`, release or deploy jobs, jobs that only run on main (ci-swift on main: its UI tests, and the unit tests of pull requests that ran without the `macos` label), or jobs a `paths` filter may skip on pull requests (ci-node with `paths` reports success without building).
 4. Repo-local CI can use it too; the caller job id must call `tree-tested.yml` directly, so its check reads `<id> / tree`.
 
 ## Skip checks on release pull requests
