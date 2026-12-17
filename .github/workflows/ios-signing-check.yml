@@ -8,9 +8,11 @@
 # Fails when:
 #   - a tracked `*.xcodeproj/project.pbxproj` sets DEVELOPMENT_TEAM or
 #     PROVISIONING_PROFILE_SPECIFIER (including `[sdk=...]` variants) to a
-#     non-empty value in a target's build configurations (configurations of the
-#     project itself are allowed), or sets a non-empty `DevelopmentTeam` in the
-#     project's TargetAttributes;
+#     non-empty value in a target's build configurations, or sets a non-empty
+#     `DevelopmentTeam` in the project's TargetAttributes;
+#   - the project's own build configurations set a non-empty DEVELOPMENT_TEAM,
+#     unless `allow-committed-team: true` (a team there is committed just as in
+#     a target; Xcode writes it there when a team is picked for the project);
 #   - a file named `Signing.local.xcconfig` is tracked (it must be git-ignored);
 #   - a tracked `Signing.xcconfig` assigns DEVELOPMENT_TEAM a value other than
 #     empty or a single `$(VAR)` reference, unless `allow-committed-team: true`.
@@ -46,8 +48,9 @@ on:
         default: true
       allow-committed-team:
         description: >-
-          Allow a non-empty DEVELOPMENT_TEAM in a committed Signing.xcconfig (for a
-          team ID the repo may publish). Target build settings must still not set it
+          Allow a non-empty DEVELOPMENT_TEAM in a committed Signing.xcconfig and in
+          the project's own build configurations (for a team ID the repo may
+          publish). Target build settings must still not set it
         type: boolean
         default: false
       working-directory:
@@ -104,12 +107,14 @@ jobs:
           problems=()
           projects=0
 
-          # Target-level signing keys in each tracked project file. Objects in a
+          # Signing keys in each tracked project file: any in a target's
+          # configurations, and DEVELOPMENT_TEAM in the project's own ones unless
+          # the team may be committed. Objects in a
           # pbxproj start at two tabs ("<24 hex id> ... = {") and end with "};" at
           # two tabs; the targets' configuration lists lead to their
           # XCBuildConfiguration objects.
           pbxproj_problems() {
-            awk -v file="$1" '
+            awk -v file="$1" -v allow_team="$ALLOW_COMMITTED_TEAM" '
               { sub(/\r$/, "") }
               /^\t\t[0-9A-Fa-f]+ .*= \{/ {
                 cur = $1; isa[cur] = ""; inlist = 0
@@ -127,7 +132,10 @@ jobs:
               /^[ \t]*"?(DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER)(\[[^]]*\])?"? = / {
                 k = $0; sub(/^[ \t]*"?/, "", k); sub(/"? = .*/, "", k)
                 v = $0; sub(/^[^=]*= /, "", v); sub(/;[ \t]*$/, "", v)
-                if (v != "" && v != "\"\"") hits[cur] = hits[cur] (hits[cur] == "" ? "" : ", ") k
+                if (v != "" && v != "\"\"") {
+                  hits[cur] = hits[cur] (hits[cur] == "" ? "" : ", ") k
+                  if (k ~ /^DEVELOPMENT_TEAM/) teamhits[cur] = teamhits[cur] (teamhits[cur] == "" ? "" : ", ") k
+                }
                 next
               }
               /^[ \t]*DevelopmentTeam = / {
@@ -138,6 +146,14 @@ jobs:
               END {
                 if (attr) printf "%s: TargetAttributes sets DevelopmentTeam; remove it and set the team in an xcconfig\n", file
                 for (t in isa) {
+                  if (isa[t] == "PBXProject" && allow_team != "true" && (t in cfglist)) {
+                    n = split(members[cfglist[t]], ids, " ")
+                    for (i = 1; i <= n; i++) {
+                      c = ids[i]
+                      if (teamhits[c] != "") printf "%s: project configuration %s sets %s; leave it empty and set the team in Signing.local.xcconfig\n", file, oname[c], teamhits[c]
+                    }
+                    continue
+                  }
                   if (isa[t] !~ /^PBX(Native|Aggregate|Legacy)Target$/ || !(t in cfglist)) continue
                   n = split(members[cfglist[t]], ids, " ")
                   for (i = 1; i <= n; i++) {

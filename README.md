@@ -194,9 +194,9 @@ jobs:
     #   working-directory: apps/mobile   # optional: check one folder of a monorepo
 ```
 
-1. Fails when a tracked `*.xcodeproj/project.pbxproj` sets `DEVELOPMENT_TEAM` or `PROVISIONING_PROFILE_SPECIFIER` (including `[sdk=...]` variants) to a non-empty value in a target's build configurations, or a non-empty `DevelopmentTeam` in the project's `TargetAttributes`. Configurations of the project itself are allowed, and an empty value (`""`, which Xcode writes for automatic signing) passes.
+1. Fails when a tracked `*.xcodeproj/project.pbxproj` sets `DEVELOPMENT_TEAM` or `PROVISIONING_PROFILE_SPECIFIER` (including `[sdk=...]` variants) to a non-empty value in a target's build configurations, or a non-empty `DevelopmentTeam` in the project's `TargetAttributes`. The project's own build configurations fail on a non-empty `DEVELOPMENT_TEAM` too (Xcode writes it there when a team is picked for the project, and it is committed just the same); a provisioning profile there is allowed. An empty value (`""`, which Xcode writes for automatic signing) passes.
 2. Fails when a file named `Signing.local.xcconfig` is tracked, in any folder.
-3. Fails when a tracked `Signing.xcconfig` assigns `DEVELOPMENT_TEAM` anything other than empty or a single `$(VAR)` reference. `allow-committed-team: true` relaxes only this rule, for a team ID the repo may publish.
+3. Fails when a tracked `Signing.xcconfig` assigns `DEVELOPMENT_TEAM` anything other than empty or a single `$(VAR)` reference. `allow-committed-team: true` relaxes this rule and the project-level team in item 1, for a team ID the repo may publish; a team in a target's build configurations always fails.
 4. Findings name the file, target, configuration and key, never the value. A repo with no tracked project file passes with a notice.
 5. Add the caller's job (`ios-signing` above, check `ios-signing / check`) to the `needs` of its `ci` gate job.
 

@@ -45,6 +45,7 @@
 			buildSettings = {
 				SDKROOT = iphoneos;
 				DEVELOPMENT_TEAM = ABCDE12345;
+				PROVISIONING_PROFILE_SPECIFIER = "App Development";
 			};
 			name = Debug;
 		};
