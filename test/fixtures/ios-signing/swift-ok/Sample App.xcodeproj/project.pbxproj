@@ -10,6 +10,28 @@
 		AA0000000000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* main.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXFileReference section */
+		AA0000000000000000000060 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		AA0000000000000000000070 = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000071 /* Config */,
+			);
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000071 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000060 /* Signing.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
 /* Begin PBXNativeTarget section */
 		AA0000000000000000000010 /* SampleApp */ = {
 			isa = PBXNativeTarget;
@@ -25,6 +47,7 @@
 /* Begin PBXProject section */
 		AA0000000000000000000020 /* Project object */ = {
 			isa = PBXProject;
+			mainGroup = AA0000000000000000000070;
 			attributes = {
 				TargetAttributes = {
 					AA0000000000000000000010 = {

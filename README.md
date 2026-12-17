@@ -199,6 +199,7 @@ jobs:
 3. Fails when a tracked `Signing.xcconfig` assigns `DEVELOPMENT_TEAM` anything other than empty or a single `$(VAR)` reference. `allow-committed-team: true` relaxes this rule and the project-level team in item 1, for a team ID the repo may publish; a team in a target's build configurations always fails.
 4. Findings name the file, target, configuration and key, never the value. A repo with no tracked project file passes with a notice.
 5. Add the caller's job (`ios-signing` above, check `ios-signing / check`) to the `needs` of its `ci` gate job.
+6. Fails when a configuration of a signed target (app, app extension, unit tests or UI tests; frameworks and libraries are not checked) does not reach a tracked `Signing.xcconfig`: its base configuration, or else the base configuration of the project's configuration with the same name, must be `Signing.xcconfig` or include it through a chain of `#include` and `#include?` lines (paths relative to the including file). Untracked files in the chain, such as Flutter's `Generated.xcconfig` or CocoaPods files, are skipped, and so are paths outside the checked folder. The file reference is resolved through the project's groups (`<group>` and `SOURCE_ROOT` paths). This rule always applies, whatever `allow-committed-team` says.
 
 ## Lockfile coverage
 

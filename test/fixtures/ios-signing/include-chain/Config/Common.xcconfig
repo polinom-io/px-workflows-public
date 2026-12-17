@@ -1,0 +1,3 @@
+#include? "Base.xcconfig"
+#include? "Pods/Target Support Files/Pods-App/Pods-App.release.xcconfig"
+SWIFT_VERSION = 6.0
