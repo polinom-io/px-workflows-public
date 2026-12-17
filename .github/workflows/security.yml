@@ -69,18 +69,28 @@ on:
         type: string
         default: .
       osv-enforce:
-        description: Fail the job on findings at or above osv-min-cvss (false only reports, for tests)
+        description: Fail the job on failing findings or empty lockfiles (false only reports, for tests)
         type: boolean
         default: true
+      osv-allow-empty:
+        description: >-
+          Lockfiles, one path or glob per line relative to the repo root, that may
+          hold no packages. Any other lockfile the scanner reads 0 packages from fails
+          the scan (an unsupported format would otherwise pass as clean)
+        type: string
+        default: ""
     outputs:
       osv-result:
-        description: "none (no vulnerabilities), skipped (no lockfiles) or found"
+        description: "none (no vulnerabilities), skipped (no lockfiles), empty (a lockfile with no packages read) or found"
         value: ${{ jobs.scan.outputs.result }}
       osv-findings:
         description: Vulnerability groups found, any severity
         value: ${{ jobs.scan.outputs.findings }}
       osv-high:
-        description: Vulnerability groups at or above osv-min-cvss
+        description: >-
+          Vulnerability groups that fail the scan: CVSS at or above osv-min-cvss, a
+          malicious-package ID (MAL-*), or no CVSS score and a HIGH or CRITICAL
+          advisory severity
         value: ${{ jobs.scan.outputs.high }}
 
 permissions:
@@ -157,6 +167,8 @@ jobs:
           echo "${OSV_SHA256}  ${RUNNER_TEMP}/${asset}" | sha256sum -c -
           install -m 0755 "${RUNNER_TEMP}/${asset}" "${RUNNER_TEMP}/osv-scanner"
 
+      # test/security/osv-gate.sh extracts this script by step id and runs it
+      # against a fake scanner.
       - name: Scan lockfiles for known vulnerabilities
         id: scan
         if: ${{ !cancelled() && inputs.osv-scan && steps.osv-install.outcome == 'success' }}
@@ -164,10 +176,35 @@ jobs:
           MIN_CVSS: ${{ inputs.osv-min-cvss }}
           SCAN_PATH: ${{ inputs.osv-path }}
           ENFORCE: ${{ inputs.osv-enforce }}
+          ALLOW_EMPTY: ${{ inputs.osv-allow-empty }}
         run: |
+          set -uo pipefail
           report="$RUNNER_TEMP/osv.json"
+          log="$RUNNER_TEMP/osv.log"
           code=0
-          "$RUNNER_TEMP/osv-scanner" scan source -r "$SCAN_PATH" --format json --output-file "$report" || code=$?
+          "$RUNNER_TEMP/osv-scanner" scan source -r "$SCAN_PATH" --format json --output-file "$report" 2> "$log" || code=$?
+          cat "$log" >&2
+          stop() {  # stop <message>: fail, or only warn with osv-enforce: false
+            if [ "$ENFORCE" = "false" ]; then echo "::warning::$1 (osv-enforce: false, not failing)."; exit 0; fi
+            echo "::error::$1"; exit 1
+          }
+          # A lockfile the scanner found but read no packages from (an unsupported
+          # format version, a broken file) would otherwise pass as clean.
+          empty=()
+          while IFS= read -r file; do
+            rel=${file#"$PWD"/}
+            allowed=false
+            while IFS= read -r pattern; do
+              # shellcheck disable=SC2053 # the pattern is a glob on purpose
+              if [ -n "$pattern" ] && [[ $rel == $pattern ]]; then allowed=true; fi
+            done <<< "$ALLOW_EMPTY"
+            if [ "$allowed" = false ]; then empty+=("$rel"); fi
+          done < <(sed -nE 's/^Scanned (.+) file and found 0 packages?[[:space:]]*$/\1/p' "$log")
+          if [ "${#empty[@]}" -gt 0 ]; then
+            for file in "${empty[@]}"; do echo "::error file=${file}::OSV-Scanner read 0 packages from ${file}"; done
+            printf 'result=empty\nfindings=0\nhigh=0\n' >> "$GITHUB_OUTPUT"
+            stop "${#empty[@]} lockfile(s) with no packages read; list a legitimately empty one in osv-allow-empty."
+          fi
           # 0: no vulnerabilities, 1: vulnerabilities found, 128: no lockfiles found.
           case "$code" in
             0) echo "No known vulnerabilities."; printf 'result=none\nfindings=0\nhigh=0\n' >> "$GITHUB_OUTPUT"; exit 0 ;;
@@ -175,26 +212,38 @@ jobs:
             1) ;;
             *) echo "::error::osv-scanner exited with $code"; exit "$code" ;;
           esac
-          # Fail only on groups whose highest CVSS score reaches MIN_CVSS; list the rest.
-          jq -r --argjson min "$MIN_CVSS" '
+          # A group fails when its highest CVSS score reaches MIN_CVSS, when any of
+          # its IDs is a malicious-package entry (MAL-*, whatever its score), or when
+          # it has no CVSS score and an advisory rates it HIGH or CRITICAL; the rest
+          # are listed. Columns: fails (1/0), reason, CVSS, lockfile, package,
+          # version, IDs.
+          if ! jq -r --argjson min "$MIN_CVSS" '
             .results[] as $r | $r.packages[] as $p | $p.groups[]
-            | [((.max_severity // "") | tonumber? // 0), $r.source.path, $p.package.name, $p.package.version, (.ids | join(","))]
-            | @tsv' "$report" | sort -rn > "$RUNNER_TEMP/osv.tsv"
+            | ((.max_severity // "") | tonumber? // null) as $cvss
+            | ((.ids // []) + (.aliases // [])) as $ids
+            | [$p.vulnerabilities[]? | . as $v
+               | select(any($ids[]; . == $v.id))
+               | ($v.database_specific.severity? // empty)
+               | select(type == "string") | ascii_upcase] as $labels
+            | (if any($ids[]; startswith("MAL-")) then "malicious"
+               elif $cvss != null and $cvss >= $min then "cvss"
+               elif $cvss == null and any($labels[]; . == "HIGH" or . == "CRITICAL") then "unscored \($labels | unique | join("/"))"
+               else "" end) as $why
+            | [(if $why == "" then 0 else 1 end), (if $why == "" then "-" else $why end), ($cvss // "-"),
+               $r.source.path, $p.package.name, $p.package.version, ((.ids // []) | join(","))]
+            | @tsv' "$report" | sort -t$'\t' -k1,1nr -k3,3gr > "$RUNNER_TEMP/osv.tsv"; then
+            echo "::error::could not read the OSV-Scanner report"; exit 1
+          fi
           {
-            echo "### OSV-Scanner findings (fail at CVSS >= ${MIN_CVSS})"
-            echo '| CVSS | Lockfile | Package | Version | IDs |'
-            echo '|---|---|---|---|---|'
-            awk -F'\t' '{printf "| %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5}' "$RUNNER_TEMP/osv.tsv"
+            echo "### OSV-Scanner findings (fail at CVSS >= ${MIN_CVSS}, malicious, or unscored HIGH/CRITICAL)"
+            echo '| Fails | Reason | CVSS | Lockfile | Package | Version | IDs |'
+            echo '|---|---|---|---|---|---|---|'
+            awk -F'\t' '{printf "| %s | %s | %s | %s | %s | %s | %s |\n", ($1 == 1 ? "yes" : "no"), $2, $3, $4, $5, $6, $7}' "$RUNNER_TEMP/osv.tsv"
           } >> "$GITHUB_STEP_SUMMARY"
           findings=$(wc -l < "$RUNNER_TEMP/osv.tsv" | tr -d ' ')
-          high=$(awk -F'\t' -v min="$MIN_CVSS" '$1 >= min' "$RUNNER_TEMP/osv.tsv" | wc -l | tr -d ' ')
+          high=$(awk -F'\t' '$1 == 1' "$RUNNER_TEMP/osv.tsv" | wc -l | tr -d ' ')
           printf 'result=found\nfindings=%s\nhigh=%s\n' "$findings" "$high" >> "$GITHUB_OUTPUT"
-          if [ "$high" -gt 0 ] && [ "$ENFORCE" = "false" ]; then
-            echo "::warning::${high} vulnerability group(s) at CVSS >= ${MIN_CVSS} (osv-enforce: false, not failing)."
-            exit 0
-          fi
           if [ "$high" -gt 0 ]; then
-            echo "::error::${high} vulnerability group(s) at CVSS >= ${MIN_CVSS}; see the job summary."
-            exit 1
+            stop "${high} vulnerability group(s) fail the scan (CVSS >= ${MIN_CVSS}, malicious, or unscored HIGH/CRITICAL); see the job summary."
           fi
           echo "Only vulnerabilities below CVSS ${MIN_CVSS}; see the job summary."

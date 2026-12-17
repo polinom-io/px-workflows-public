@@ -1,0 +1,39 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/w/app/package-lock.json",
+        "type": "lockfile"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "example-pkg",
+            "version": "1.0.0",
+            "ecosystem": "npm"
+          },
+          "vulnerabilities": [
+            {
+              "id": "GHSA-jjjj-kkkk-mmmm",
+              "summary": "synthetic test advisory",
+              "database_specific": {
+                "severity": "critical"
+              }
+            }
+          ],
+          "groups": [
+            {
+              "ids": [
+                "GHSA-jjjj-kkkk-mmmm"
+              ],
+              "aliases": [
+                "GHSA-jjjj-kkkk-mmmm"
+              ],
+              "max_severity": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
