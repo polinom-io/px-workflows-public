@@ -1,0 +1,36 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "/w/app/package-lock.json",
+        "type": "lockfile"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "example-pkg",
+            "version": "1.0.0",
+            "ecosystem": "npm"
+          },
+          "vulnerabilities": [
+            {
+              "id": "MAL-2026-0001",
+              "summary": "synthetic test advisory"
+            }
+          ],
+          "groups": [
+            {
+              "ids": [
+                "MAL-2026-0001"
+              ],
+              "aliases": [
+                "MAL-2026-0001"
+              ],
+              "max_severity": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
