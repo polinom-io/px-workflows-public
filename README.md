@@ -38,11 +38,11 @@ Jobs that run a caller's scripts, or this repo's scripts and tests, use a pinned
 | Image | Used by | Shell tools |
 |---|---|---|
 | `ubuntu-slim` | Tool-only jobs: security, pr-standard, gitignore, ios-signing, gate, tree-tested, release-please | bash 5.2 today (Ubuntu 24.04); not pinned, so these jobs run no caller scripts |
-| `ubuntu-24.04` | lockfiles, docs-numbering, agent gate, ci-swift's decision job, and every script test in this repo | bash 5.2, shellcheck 0.9.0 (the shell floor) |
+| `ubuntu-24.04` | lockfiles, docs-numbering, agent gate, ci-swift's decision job, and every script test in this repo | bash 5.2 (the shell floor; `ubuntu-slim` runs on the same base) |
 | `ubuntu-26.04` | ci-node, ci-flutter, publish-node, publish-node-dry-run, ci-swift lint | bash 5.3 |
 | `macos-26` | ci-swift build and test | |
 
-Every job has a `timeout-minutes` limit a few times its usual duration (3 minutes for light jobs, 10 for security, publish and ci-node, 15 for ci-flutter, 20 for ci-swift on macOS), because a hung job is billed up to it; reusable workflows take a `timeout-minutes` input to raise it. Every workflow has a `runner` input: pass a pinned label to override the default. `lint.yml` prints the bash, shellcheck and actionlint versions in each run.
+Every job has a `timeout-minutes` limit a few times its usual duration (3 minutes for light jobs, 10 for security, publish and ci-node, 15 for ci-flutter, 20 for ci-swift on macOS), because a hung job is billed up to it; reusable workflows take a `timeout-minutes` input to raise it. Every workflow has a `runner` input: pass a pinned label to override the default. `lint.yml` runs a pinned shellcheck (not the runner's) and prints the bash, shellcheck and actionlint versions in each run.
 
 ## Security scans
 
