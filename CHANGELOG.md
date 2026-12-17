@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.1](https://github.com/polinom-io/px-workflows-public/compare/v0.20.0...v0.20.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ios-signing:** fail on a project-level team unless allowed ([#95](https://github.com/polinom-io/px-workflows-public/issues/95)) ([0498e29](https://github.com/polinom-io/px-workflows-public/commit/0498e2991f48ffe1e0bd0dcdf899c38aff9298bc))
+
 ## [0.20.0](https://github.com/polinom-io/px-workflows-public/compare/v0.19.0...v0.20.0) (2026-12-17)
 
 
