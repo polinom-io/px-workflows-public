@@ -48,9 +48,11 @@
 # Callers must grant `packages: read`: a called workflow can't get more than its
 # caller grants, and GitHub checks that before any job runs.
 #
-# Run `pnpm audit` on pull requests that change package.json, pnpm-lock.yaml or
-# pnpm-workspace.yaml, on every push to main and on a weekly schedule: set those
-# triggers in the caller and pass `audit: false` where the run should skip it.
+# `pnpm audit` runs on pull requests that change package.json, pnpm-lock.yaml or
+# pnpm-workspace.yaml and on every push to main; pass `audit: false` where a run
+# should skip it. Don't add a schedule to the caller for it: the weekly scan of
+# the lockfile is security.yml's OSV-Scanner, which fails on the same ground
+# (CVSS >= 7, malicious packages, unscored HIGH/CRITICAL advisories).
 name: ci-node
 
 on:
@@ -237,7 +239,8 @@ jobs:
         env:
           SCRIPT: ${{ inputs.build-script }}
 
-      # GitHub creates no Dependabot alerts for pnpm 12 lockfiles, so CI audits instead.
+      # GitHub creates no Dependabot alerts for pnpm 12 lockfiles, so CI audits changes
+      # here; the weekly net is security.yml (OSV-Scanner).
       - name: Audit dependencies
         if: ${{ steps.changes.outputs.relevant == 'true' && !inputs.test-mode && inputs.audit }}
         run: pnpm audit --audit-level high
