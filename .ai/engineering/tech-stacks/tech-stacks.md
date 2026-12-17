@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v3.0.2. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v3.1.0. Managed centrally; don't edit it here. -->
 
 # Tech stacks
 
@@ -67,6 +67,8 @@ px-visibility: public
 7.2 Set the topics when the repo is created, and update them in the same PR that adds or removes a stack (topics are repo settings, changed by a maintainer).
 
 7.3 A repo with no `stack-*` topics gets only this index. Repos without application code (infrastructure, context) need none.
+
+7.4 Shared stack files hold rules common to several stacks and have no topic of their own: the sync adds them when the repo declares one of those stacks. `ios-signing.md` comes with `stack-flutter` or `stack-swift-ios`.
 
 ## 8. Adding a stack
 
