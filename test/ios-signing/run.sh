@@ -19,10 +19,11 @@ for l in body.split("\n"):
 print("\n".join(lines))' "$repo_root/.github/workflows/ios-signing-check.yml" > "$step"
 
 fail=0
+runs=0  # each run gets its own folder, so a case can be run more than once
 # expect <case> <allow-committed-team> <expected exit> <expected text or "">
 expect() {
   local case="$1" allow="$2" code="$3" text="$4" work out actual
-  work="$tmp/$case-$allow"
+  runs=$((runs + 1)); work="$tmp/$runs-$case-$allow"
   cp -R "$fixtures/$case" "$work"
   git -C "$work" init -q
   git -C "$work" add -A
@@ -33,6 +34,18 @@ expect() {
   if [ -n "$text" ] && ! grep -qF -- "$text" <<<"$out"; then echo "FAIL  $case allow=$allow (output lacks '$text'): $out"; fail=1; return; fi
   if grep -qF ABCDE12345 <<<"$out$(cat "$tmp/output" "$tmp/summary")"; then echo "FAIL  $case allow=$allow (a team ID reached the output)"; fail=1; return; fi
   echo "ok    $case allow=$allow"
+}
+# absent <case> <allow-committed-team> <text the output must not contain>
+absent() {
+  local case="$1" allow="$2" text="$3" work out
+  runs=$((runs + 1)); work="$tmp/$runs-$case-$allow"
+  cp -R "$fixtures/$case" "$work"
+  git -C "$work" init -q
+  git -C "$work" add -A
+  out=$(cd "$work" && ALLOW_COMMITTED_TEAM="$allow" GITHUB_OUTPUT=/dev/null \
+        GITHUB_STEP_SUMMARY=/dev/null bash "$step" 2>&1)
+  if grep -qF -- "$text" <<<"$out"; then echo "FAIL  $case allow=$allow (output has '$text'): $out"; fail=1; return; fi
+  echo "ok    $case allow=$allow lacks '$text'"
 }
 
 expect flutter-ok      false 0 "1 project file(s) checked"
@@ -47,4 +60,10 @@ expect local-tracked   true  1 "Signing.local.xcconfig is tracked"
 expect committed-team  false 1 "Config/Signing.xcconfig:1: DEVELOPMENT_TEAM has a value"
 expect committed-team  true  0 "No tracked .xcodeproj"
 expect target-team     true  1 "sets DEVELOPMENT_TEAM"
+expect include-chain   false 1 "target App, configuration Release does not reach Signing.xcconfig"
+expect include-chain   false 1 "target AppTests, configuration Release does not reach Signing.xcconfig"
+absent include-chain   false "configuration Debug does not reach"
+absent include-chain   false "target Kit"
+expect target-team     false 1 "target App, configuration Debug does not reach Signing.xcconfig"
+absent flutter-ok      false "does not reach"
 exit "$fail"

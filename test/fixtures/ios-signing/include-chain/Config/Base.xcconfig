@@ -1,0 +1,2 @@
+// Cycle with Common.xcconfig, never reaching Signing.xcconfig.
+#include "Common.xcconfig"

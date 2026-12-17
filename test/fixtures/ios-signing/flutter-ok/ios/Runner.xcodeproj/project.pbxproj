@@ -10,6 +10,32 @@
 		AA0000000000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* main.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXFileReference section */
+		AA0000000000000000000060 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
+		AA0000000000000000000061 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		AA0000000000000000000062 /* Generated.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		AA0000000000000000000070 = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000071 /* Flutter */,
+			);
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000071 /* Flutter */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000060 /* Debug.xcconfig */,
+				AA0000000000000000000061 /* Release.xcconfig */,
+				AA0000000000000000000062 /* Generated.xcconfig */,
+			);
+			name = Flutter;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
 /* Begin PBXNativeTarget section */
 		AA0000000000000000000010 /* Runner */ = {
 			isa = PBXNativeTarget;
@@ -20,11 +46,21 @@
 			productName = Runner;
 			productType = "com.apple.product-type.application";
 		};
+		AA0000000000000000000011 /* RunnerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000032 /* Build configuration list for PBXNativeTarget "RunnerTests" */;
+			buildPhases = (
+			);
+			name = RunnerTests;
+			productName = RunnerTests;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
 		AA0000000000000000000020 /* Project object */ = {
 			isa = PBXProject;
+			mainGroup = AA0000000000000000000070;
 			attributes = {
 				TargetAttributes = {
 					AA0000000000000000000010 = {
@@ -35,6 +71,7 @@
 			buildConfigurationList = AA0000000000000000000030 /* Build configuration list for PBXProject "Runner" */;
 			targets = (
 				AA0000000000000000000010 /* Runner */,
+				AA0000000000000000000011 /* RunnerTests */,
 			);
 		};
 /* End PBXProject section */
@@ -56,7 +93,7 @@
 		};
 		AA0000000000000000000050 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = AA0000000000000000000060 /* Signing.xcconfig */;
+			baseConfigurationReference = AA0000000000000000000060 /* Debug.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -66,9 +103,25 @@
 		};
 		AA0000000000000000000051 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = AA0000000000000000000060 /* Signing.xcconfig */;
+			baseConfigurationReference = AA0000000000000000000061 /* Release.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		AA0000000000000000000052 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA0000000000000000000060 /* Debug.xcconfig */;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		AA0000000000000000000053 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA0000000000000000000061 /* Release.xcconfig */;
+			buildSettings = {
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
@@ -90,6 +143,15 @@
 			buildConfigurations = (
 				AA0000000000000000000050 /* Debug */,
 				AA0000000000000000000051 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000032 /* Build configuration list for PBXNativeTarget "RunnerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000052 /* Debug */,
+				AA0000000000000000000053 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

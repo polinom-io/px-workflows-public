@@ -15,7 +15,11 @@
 #     a target; Xcode writes it there when a team is picked for the project);
 #   - a file named `Signing.local.xcconfig` is tracked (it must be git-ignored);
 #   - a tracked `Signing.xcconfig` assigns DEVELOPMENT_TEAM a value other than
-#     empty or a single `$(VAR)` reference, unless `allow-committed-team: true`.
+#     empty or a single `$(VAR)` reference, unless `allow-committed-team: true`;
+#   - a configuration of a signed target (app, extension, unit or UI tests)
+#     does not reach a tracked `Signing.xcconfig` through its base
+#     configuration, or the project's base configuration of the same name, and
+#     their `#include` / `#include?` chains (untracked files are skipped).
 # Findings name the file, target, configuration and key, never the value. Paths
 # are relative to `working-directory`.
 #
@@ -107,18 +111,41 @@ jobs:
           problems=()
           projects=0
 
-          # Signing keys in each tracked project file: any in a target's
-          # configurations, and DEVELOPMENT_TEAM in the project's own ones unless
-          # the team may be committed. Objects in a
-          # pbxproj start at two tabs ("<24 hex id> ... = {") and end with "};" at
-          # two tabs; the targets' configuration lists lead to their
-          # XCBuildConfiguration objects.
-          pbxproj_problems() {
+          # One pass over each tracked project file. It prints the problems: signing
+          # keys in a target's configurations, and DEVELOPMENT_TEAM in the project's
+          # own ones unless the team may be committed. It also prints, for each
+          # configuration of a signed target (app, extension, unit or UI tests), a
+          # line "base<TAB>target<TAB>configuration<TAB>target base<TAB>project base"
+          # with the base xcconfig paths relative to the folder holding the
+          # .xcodeproj ("-" none, "?" outside the project's groups); the project's
+          # configuration of the same name is inherited. Objects in a pbxproj start
+          # at two tabs ("<24 hex id> ... = {") and end with "};" at two tabs; file
+          # references fit on one line; the targets' configuration lists lead to
+          # their XCBuildConfiguration objects, and group children to their paths.
+          pbxproj_scan() {
             awk -v file="$1" -v allow_team="$ALLOW_COMMITTED_TEAM" '
+              function field(s, key,   v) {
+                if (!match(s, "[{; \t]" key " = (\"[^\"]*\"|[^;]*);")) return ""
+                v = substr(s, RSTART, RLENGTH - 1); sub(/^[^=]*= /, "", v); gsub(/"/, "", v)
+                return v
+              }
+              # Path of a file reference: its own path joined to its groups paths,
+              # up to the main group or a SOURCE_ROOT entry; "?" for other trees.
+              function resolve(id,   r, x, steps) {
+                r = ""; x = id
+                for (steps = 0; steps < 64; steps++) {
+                  if (pth[x] != "") r = (r == "" ? pth[x] : pth[x] "/" r)
+                  if (tree[x] == "SOURCE_ROOT") break
+                  if (tree[x] != "<group>") return "?"
+                  if (!(x in parent)) break
+                  x = parent[x]
+                }
+                return (r == "" ? "?" : r)
+              }
               { sub(/\r$/, "") }
               /^\t\t[0-9A-Fa-f]+ .*= \{/ {
                 cur = $1; isa[cur] = ""; inlist = 0
-                if ($0 ~ /\};[ \t]*$/) cur = ""
+                if ($0 ~ /\};[ \t]*$/) { pth[cur] = field($0, "path"); tree[cur] = field($0, "sourceTree"); cur = "" }
                 next
               }
               cur != "" && /^\t\t\};[ \t]*$/ { cur = ""; inlist = 0; next }
@@ -126,9 +153,18 @@ jobs:
               /^[ \t]*isa = / { v = $0; sub(/.*isa = /, "", v); sub(/;.*/, "", v); isa[cur] = v; next }
               /^[ \t]*name = / && !(cur in oname) { v = $0; sub(/.*name = /, "", v); sub(/;[ \t]*$/, "", v); gsub(/"/, "", v); oname[cur] = v; next }
               /^[ \t]*buildConfigurationList = / { v = $0; sub(/.*buildConfigurationList = /, "", v); split(v, a, /[ ;]/); cfglist[cur] = a[1]; next }
+              /^\t\t\tpath = / { pth[cur] = field($0, "path"); next }
+              /^\t\t\tsourceTree = / { tree[cur] = field($0, "sourceTree"); next }
+              /^\t\t\tproductType = / { ptype[cur] = field($0, "productType"); next }
+              /^\t\t\tbaseConfigurationReference = / { v = $0; sub(/.*= /, "", v); split(v, a, /[ ;]/); base[cur] = a[1]; next }
               /^[ \t]*buildConfigurations = \(/ { inlist = 1; next }
+              /^\t\t\tchildren = \(/ { inlist = 2; next }
               inlist && /^[ \t]*\);/ { inlist = 0; next }
-              inlist { v = $0; sub(/^[ \t]*/, "", v); split(v, a, /[ ,]/); members[cur] = members[cur] " " a[1]; next }
+              inlist {
+                v = $0; sub(/^[ \t]*/, "", v); split(v, a, /[ ,]/)
+                if (inlist == 1) members[cur] = members[cur] " " a[1]; else parent[a[1]] = cur
+                next
+              }
               /^[ \t]*"?(DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER)(\[[^]]*\])?"? = / {
                 k = $0; sub(/^[ \t]*"?/, "", k); sub(/"? = .*/, "", k)
                 v = $0; sub(/^[^=]*= /, "", v); sub(/;[ \t]*$/, "", v)
@@ -161,15 +197,76 @@ jobs:
                     if (hits[c] != "") printf "%s: target %s, configuration %s sets %s in its build settings; set it in an xcconfig instead\n", file, oname[t], oname[c], hits[c]
                   }
                 }
+                for (t in isa) {
+                  if (isa[t] != "PBXProject" || !(t in cfglist)) continue
+                  n = split(members[cfglist[t]], ids, " ")
+                  for (i = 1; i <= n; i++) if (ids[i] in base) pbase[oname[ids[i]]] = base[ids[i]]
+                }
+                for (t in isa) {
+                  if (isa[t] != "PBXNativeTarget" || !(t in cfglist)) continue
+                  if (ptype[t] !~ /^com\.apple\.product-type\.(application|app-extension|extensionkit-extension|watchkit2-extension|bundle\.unit-test|bundle\.ui-testing)/) continue
+                  n = split(members[cfglist[t]], ids, " ")
+                  for (i = 1; i <= n; i++) {
+                    c = ids[i]
+                    printf "base\t%s\t%s\t%s\t%s\n", oname[t], oname[c], (c in base) ? resolve(base[c]) : "-", (oname[c] in pbase) ? resolve(pbase[oname[c]]) : "-"
+                  }
+                }
               }
             ' "$1" | sort
           }
 
-          while IFS= read -r -d '' f; do
+          # "a/./b/../c" -> "a/c"; a leading ".." stays (outside the checked folder).
+          normpath() {
+            local IFS=/ part
+            local -a parts out=()
+            read -ra parts <<<"$1"
+            for part in "${parts[@]}"; do
+              case "$part" in
+                '' | .) ;;
+                ..) if [ "${#out[@]}" -gt 0 ] && [ "${out[-1]}" != .. ]; then unset 'out[-1]'; else out+=(..); fi ;;
+                *) out+=("$part") ;;
+              esac
+            done
+            printf '%s\n' "${out[*]}"
+          }
+
+          # True when a tracked xcconfig is a Signing.xcconfig or reaches one through
+          # its #include / #include? lines (relative to the including file). Untracked
+          # files (Generated.xcconfig, Pods) and cycles end the chain.
+          declare -A tracked=() seen=()
+          reaches_signing() {
+            local file="$1" inc
+            [ -n "${tracked[$file]+x}" ] && [ -z "${seen[$file]+x}" ] || return 1
+            seen[$file]=1
+            case "$file" in Signing.xcconfig | */Signing.xcconfig) return 0 ;; esac
+            while IFS= read -r inc; do
+              case "$inc" in /* | '<'*) continue ;; esac
+              if reaches_signing "$(normpath "$(dirname "$file")/$inc")"; then return 0; fi
+            done < <(tr -d '\r' < "$file" | sed -nE 's/^[[:space:]]*#include\??[[:space:]]*"([^"]+)".*/\1/p')
+            return 1
+          }
+
+          files=()
+          while IFS= read -r -d '' f; do files+=("$f"); tracked[$f]=1; done < <(git ls-files -z)
+
+          for f in "${files[@]}"; do
             case "$f" in
               *.xcodeproj/project.pbxproj)
                 projects=$((projects + 1))
-                while IFS= read -r p; do problems+=("$p"); done < <(pbxproj_problems "$f")
+                projdir=$(dirname "$(dirname "$f")")
+                while IFS= read -r p; do
+                  if [[ "$p" != base$'\t'* ]]; then problems+=("$p"); continue; fi
+                  IFS=$'\t' read -r _ target config base projbase <<<"$p"
+                  reached=no
+                  for b in "$base" "$projbase"; do
+                    case "$b" in - | '?') continue ;; esac
+                    seen=()
+                    if reaches_signing "$(normpath "$projdir/$b")"; then reached=yes; break; fi
+                  done
+                  if [ "$reached" = no ]; then
+                    problems+=("$f: target $target, configuration $config does not reach Signing.xcconfig through its base configuration or the project's; set a base configuration whose #include chain reaches it")
+                  fi
+                done < <(pbxproj_scan "$f")
                 ;;
               Signing.local.xcconfig | */Signing.local.xcconfig)
                 problems+=("$f: Signing.local.xcconfig is tracked; remove it from git (git rm --cached) and git-ignore it")
@@ -187,7 +284,7 @@ jobs:
                 fi
                 ;;
             esac
-          done < <(git ls-files -z)
+          done
 
           if [ "${#problems[@]}" -eq 0 ]; then result=pass; else result=fail; fi
           joined=""
