@@ -1,8 +1,11 @@
 # Lints this repo's workflows with actionlint; called by ci.yml on every PR and push
 # to main, so a workflow file error fails the PR instead of a run on main.
-# actionlint is the official release binary, verified against a pinned sha256.
-# Dependabot doesn't update it: bump VERSION and SHA256 together from the release's
-# asset digest (gh api repos/rhysd/actionlint/releases/tags/vX.Y.Z).
+# actionlint and the shellcheck it runs on run: scripts are the official release
+# binaries, verified against a pinned sha256, so CI and a laptop with the same
+# shellcheck report the same findings whatever the runner image ships.
+# Dependabot doesn't update them: bump each *VERSION and *SHA256 together from the
+# release's asset digest (gh api repos/rhysd/actionlint/releases/tags/vX.Y.Z,
+# gh api repos/koalaman/shellcheck/releases/tags/vX.Y.Z).
 name: lint
 
 on:
@@ -20,6 +23,8 @@ jobs:
     env:
       VERSION: 1.7.12
       SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      SHELLCHECK_VERSION: 0.12.0
+      SHELLCHECK_SHA256: 11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,14 +39,22 @@ jobs:
           echo "${SHA256}  ${RUNNER_TEMP}/${asset}" | sha256sum -c -
           tar -xzf "${RUNNER_TEMP}/${asset}" -C "$RUNNER_TEMP" actionlint
 
-      # actionlint lints run: scripts with the shellcheck on PATH (the runner's,
-      # not pinned); record the versions so a finding can be matched to them.
+      - name: Install shellcheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.gz"
+          gh release download "v${SHELLCHECK_VERSION}" -R koalaman/shellcheck -p "$asset" -D "$RUNNER_TEMP"
+          echo "${SHELLCHECK_SHA256}  ${RUNNER_TEMP}/${asset}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${asset}" -C "$RUNNER_TEMP" --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+
+      # Record the versions so a finding can be matched to them.
       - name: Show tool versions
         run: |
           echo "bash: ${BASH_VERSION}"
-          if command -v shellcheck >/dev/null; then shellcheck --version | sed -n 's/^version: /shellcheck: /p'
-          else echo "::warning::shellcheck not found; actionlint skips run: script checks"; fi
+          "$RUNNER_TEMP/shellcheck" --version | sed -n 's/^version: /shellcheck: /p'
           "$RUNNER_TEMP/actionlint" -version | head -1 | sed 's/^/actionlint: /'
 
+      # -shellcheck points actionlint at the pinned binary, not the runner's.
       - name: Lint workflows
-        run: '"$RUNNER_TEMP/actionlint" -color'
+        run: '"$RUNNER_TEMP/actionlint" -color -shellcheck "$RUNNER_TEMP/shellcheck"'
