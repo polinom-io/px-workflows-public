@@ -8,7 +8,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 condition="startsWith(github.head_ref, 'release-please--') && github.event.pull_request.user.type == 'Bot' && github.event.sender.type == 'Bot'"
-skipping=(ci-node ci-flutter docs-numbering gitignore-check lockfiles-check pr-standard security)
+skipping=(ci-node ci-flutter docs-numbering gitignore-check ios-signing-check lockfiles-check pr-standard security)
 fail=0
 
 check() {

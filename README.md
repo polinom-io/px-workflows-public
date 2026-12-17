@@ -22,6 +22,7 @@ jobs:
 | [`security.yml`](.github/workflows/security.yml) | Betterleaks (successor of gitleaks) for secrets (pull requests and pushes scan the full history of the checked-out ref, so an old finding in main fails pull requests too; the weekly schedule scans every branch) and OSV-Scanner on lockfiles, failing at CVSS >= 7, on malicious packages and on unscored HIGH/CRITICAL advisories, and on a lockfile it reads no packages from, as two steps of one `scan` job |
 | [`pr-standard.yml`](.github/workflows/pr-standard.yml) | PR title (Conventional Commit, ≤ 72 chars, all PRs) and body sections Summary, Test plan and Checklist (human and agent PRs) |
 | [`gitignore-check.yml`](.github/workflows/gitignore-check.yml) | `.gitignore` keeps the secrets block last; stack snippets in `gitignore/` have no `!` lines (`check` job) |
+| [`ios-signing-check.yml`](.github/workflows/ios-signing-check.yml) | iOS signing identities stay out of git: team and profile come from xcconfig files, never from a target's build settings, and `Signing.local.xcconfig` is never tracked (`check` job). See "iOS signing check" |
 | [`gate.yml`](.github/workflows/gate.yml) | Final `ci / gate` check: fails if any job it is given failed, was cancelled or was skipped (`gate` job) |
 | [`docs-numbering.yml`](.github/workflows/docs-numbering.yml) | Docs use section-numbered x.y.z items with no bullet lists (`check` job); `files` takes glob patterns. Caller example in the file header |
 | [`agent-trigger-gate.yml`](.github/workflows/agent-trigger-gate.yml) | Trust gate for workflows that run an AI agent: output `trusted` is true only for OWNER, MEMBER or COLLABORATOR authors with write access, or allowed bots; untrusted authors are skipped, never a failure (`gate` job). Caller example in the file header |
@@ -36,7 +37,7 @@ Jobs that run a caller's scripts, or this repo's scripts and tests, use a pinned
 
 | Image | Used by | Shell tools |
 |---|---|---|
-| `ubuntu-slim` | Tool-only jobs: security, pr-standard, gitignore, gate, tree-tested, release-please | bash 5.2 today (Ubuntu 24.04); not pinned, so these jobs run no caller scripts |
+| `ubuntu-slim` | Tool-only jobs: security, pr-standard, gitignore, ios-signing, gate, tree-tested, release-please | bash 5.2 today (Ubuntu 24.04); not pinned, so these jobs run no caller scripts |
 | `ubuntu-24.04` | lockfiles, docs-numbering, agent gate, ci-swift's decision job, and every script test in this repo | bash 5.2, shellcheck 0.9.0 (the shell floor) |
 | `ubuntu-26.04` | ci-node, ci-flutter, publish-node, publish-node-dry-run, ci-swift lint | bash 5.3 |
 | `macos-26` | ci-swift build and test | |
@@ -172,12 +173,32 @@ jobs:
 
 ## Skip checks on release pull requests
 
-A release-please pull request changes only the changelog, the manifest and version files on a tree the default branch already tested, and release-please updates it after every merge, which reruns every check. ci-node, ci-flutter, docs-numbering, gitignore-check, lockfiles-check, pr-standard and security skip their job on it, and `gate.yml` accepts those skips, so callers get this by bumping the pinned version.
+A release-please pull request changes only the changelog, the manifest and version files on a tree the default branch already tested, and release-please updates it after every merge, which reruns every check. ci-node, ci-flutter, docs-numbering, gitignore-check, ios-signing-check, lockfiles-check, pr-standard and security skip their job on it, and `gate.yml` accepts those skips, so callers get this by bumping the pinned version.
 
 1. The skip needs all three: the head branch starts with `release-please--`, the pull request was opened by a GitHub App (`user.type == 'Bot'`) and the event was sent by a GitHub App. A human push or edit on the release branch runs every check; a branch name alone never skips anything.
 2. A skipped job passes a required check, so the release PR stays mergeable; the calling job (for example `security / scan`) reports `skipped` or `success`, and `ci / gate` passes.
 3. security still runs on push to the default branch and on the weekly schedule, so the merged release tree is scanned. On that push, `tree-tested` finds skipped jobs in the release PR run and returns `tested=false`, so the default branch runs every check before release-please tags.
 4. Opt out per call with `skip-release-pr: false` (and the same input on `gate.yml` to drop its exception), for example where a release PR changes more than version files.
+
+## iOS signing check
+
+`ios-signing-check.yml` keeps signing identities out of git in iOS projects (Swift or Flutter): the development team and provisioning profile are set in xcconfig files, a committed `Signing.xcconfig` leaves the team empty, and each developer's values live in a git-ignored `Signing.local.xcconfig` that it includes. It runs plain shell on Linux, no Xcode, and reads only tracked files.
+
+```yaml
+jobs:
+  ios-signing:
+    permissions:
+      contents: read
+    uses: polinom-io/px-workflows-public/.github/workflows/ios-signing-check.yml@<sha> # vX.Y.Z
+    # with:
+    #   working-directory: apps/mobile   # optional: check one folder of a monorepo
+```
+
+1. Fails when a tracked `*.xcodeproj/project.pbxproj` sets `DEVELOPMENT_TEAM` or `PROVISIONING_PROFILE_SPECIFIER` (including `[sdk=...]` variants) to a non-empty value in a target's build configurations, or a non-empty `DevelopmentTeam` in the project's `TargetAttributes`. Configurations of the project itself are allowed, and an empty value (`""`, which Xcode writes for automatic signing) passes.
+2. Fails when a file named `Signing.local.xcconfig` is tracked, in any folder.
+3. Fails when a tracked `Signing.xcconfig` assigns `DEVELOPMENT_TEAM` anything other than empty or a single `$(VAR)` reference. `allow-committed-team: true` relaxes only this rule, for a team ID the repo may publish.
+4. Findings name the file, target, configuration and key, never the value. A repo with no tracked project file passes with a notice.
+5. Add the caller's job (`ios-signing` above, check `ios-signing / check`) to the `needs` of its `ci` gate job.
 
 ## Lockfile coverage
 

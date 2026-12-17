@@ -1,0 +1,4 @@
+// Team and profile for local builds come from Signing.local.xcconfig (git-ignored).
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic
+#include? "Signing.local.xcconfig"

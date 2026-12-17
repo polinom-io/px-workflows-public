@@ -1,0 +1,2 @@
+DEVELOPMENT_TEAM = ABCDE12345 // synthetic
+#include? "Signing.local.xcconfig"

@@ -1,0 +1,65 @@
+# Tests ios-signing-check.yml: the step script on synthetic fixtures
+# (test/ios-signing/run.sh) and a live call on a valid fixture.
+name: ios-signing-check-test
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ios-signing-check.yml
+      - .github/workflows/ios-signing-check-test.yml
+      - test/ios-signing/**
+      - test/fixtures/ios-signing/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ios-signing-check.yml
+      - .github/workflows/ios-signing-check-test.yml
+      - test/ios-signing/**
+      - test/fixtures/ios-signing/**
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new commit on the same pull request (synchronize) cancels this run; other
+  # pull_request events for the same head queue, so no required check is left
+  # cancelled on the current head. Other events get a group of their own
+  # (run_id), so runs on main are never cancelled or queued.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run cases
+        run: bash test/ios-signing/run.sh
+
+  live:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ios-signing-check.yml
+    with:
+      skip-release-pr: false   # tests run on release PRs too
+      working-directory: test/fixtures/ios-signing/flutter-ok
+
+  assert:
+    needs: [unit, live]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - name: Assert outcomes
+        env:
+          RESULTS: ${{ needs.unit.result }} ${{ needs.live.result }}
+          LIVE: ${{ needs.live.outputs.result }}
+        run: |
+          if [ "$RESULTS" = "success success" ] && [ "$LIVE" = pass ]; then echo "ok   unit cases and live call"
+          else echo "::error::expected 'success success' and live pass, got '$RESULTS' and '$LIVE'"; exit 1; fi
