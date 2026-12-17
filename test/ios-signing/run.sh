@@ -37,7 +37,8 @@ expect() {
 
 expect flutter-ok      false 0 "1 project file(s) checked"
 expect swift-ok        false 0 "1 project file(s) checked"
-expect project-team-ok false 0 ""
+expect project-team    false 1 "project configuration Debug sets DEVELOPMENT_TEAM"
+expect project-team    true  0 "1 project file(s) checked"
 expect target-team     false 1 "target App, configuration Release sets DEVELOPMENT_TEAM"
 expect target-profile  false 1 "sets PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"
 expect attributes-team false 1 "TargetAttributes sets DevelopmentTeam"
