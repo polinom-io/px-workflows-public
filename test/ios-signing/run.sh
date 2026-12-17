@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Tests ios-signing-check.yml: runs the real step script (extracted by its id) in
+# a temporary git repo made from each synthetic fixture under
+# test/fixtures/ios-signing/, since the rules read tracked files only.
+set -u
+repo_root=$(cd "$(dirname "$0")/../.." && pwd)
+fixtures="$repo_root/test/fixtures/ios-signing"
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+step="$tmp/step.sh"
+python3 -I -c '
+import sys
+w = open(sys.argv[1]).read()
+body = w.split("        id: signing\n", 1)[1].split("        run: |\n", 1)[1]
+lines = []
+for l in body.split("\n"):
+    if l.strip() and not l.startswith("          "):
+        break
+    lines.append(l[10:])
+print("\n".join(lines))' "$repo_root/.github/workflows/ios-signing-check.yml" > "$step"
+
+fail=0
+# expect <case> <allow-committed-team> <expected exit> <expected text or "">
+expect() {
+  local case="$1" allow="$2" code="$3" text="$4" work out actual
+  work="$tmp/$case-$allow"
+  cp -R "$fixtures/$case" "$work"
+  git -C "$work" init -q
+  git -C "$work" add -A
+  : > "$tmp/output"; : > "$tmp/summary"
+  out=$(cd "$work" && ALLOW_COMMITTED_TEAM="$allow" GITHUB_OUTPUT="$tmp/output" \
+        GITHUB_STEP_SUMMARY="$tmp/summary" bash "$step" 2>&1); actual=$?
+  if [ "$actual" != "$code" ]; then echo "FAIL  $case allow=$allow (expected exit $code, got $actual): $out"; fail=1; return; fi
+  if [ -n "$text" ] && ! grep -qF -- "$text" <<<"$out"; then echo "FAIL  $case allow=$allow (output lacks '$text'): $out"; fail=1; return; fi
+  if grep -qF ABCDE12345 <<<"$out$(cat "$tmp/output" "$tmp/summary")"; then echo "FAIL  $case allow=$allow (a team ID reached the output)"; fail=1; return; fi
+  echo "ok    $case allow=$allow"
+}
+
+expect flutter-ok      false 0 "1 project file(s) checked"
+expect swift-ok        false 0 "1 project file(s) checked"
+expect project-team-ok false 0 ""
+expect target-team     false 1 "target App, configuration Release sets DEVELOPMENT_TEAM"
+expect target-profile  false 1 "sets PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"
+expect attributes-team false 1 "TargetAttributes sets DevelopmentTeam"
+expect local-tracked   false 1 "ios/Flutter/Signing.local.xcconfig: Signing.local.xcconfig is tracked"
+expect local-tracked   true  1 "Signing.local.xcconfig is tracked"
+expect committed-team  false 1 "Config/Signing.xcconfig:1: DEVELOPMENT_TEAM has a value"
+expect committed-team  true  0 "No tracked .xcodeproj"
+expect target-team     true  1 "sets DEVELOPMENT_TEAM"
+exit "$fail"

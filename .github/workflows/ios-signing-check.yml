@@ -1,0 +1,190 @@
+# Reusable check that iOS signing identities stay out of git: the development
+# team and provisioning profile come from xcconfig files, never from a target's
+# build settings, and the local signing file is never committed. Plain shell on
+# Linux; no Xcode needed. Every tracked file in the repo is checked, whatever
+# the layout (Flutter `ios/Runner.xcodeproj` and `ios/Flutter/`, Swift
+# `*.xcodeproj` and `Config/`, or any other path).
+#
+# Fails when:
+#   - a tracked `*.xcodeproj/project.pbxproj` sets DEVELOPMENT_TEAM or
+#     PROVISIONING_PROFILE_SPECIFIER (including `[sdk=...]` variants) to a
+#     non-empty value in a target's build configurations (configurations of the
+#     project itself are allowed), or sets a non-empty `DevelopmentTeam` in the
+#     project's TargetAttributes;
+#   - a file named `Signing.local.xcconfig` is tracked (it must be git-ignored);
+#   - a tracked `Signing.xcconfig` assigns DEVELOPMENT_TEAM a value other than
+#     empty or a single `$(VAR)` reference, unless `allow-committed-team: true`.
+# Findings name the file, target, configuration and key, never the value. Paths
+# are relative to `working-directory`.
+#
+# Caller example (pin by full commit SHA); the check is named `<caller job> / check`:
+#
+#   on:
+#     pull_request:
+#     push:
+#       branches: [main]
+#   permissions:
+#     contents: read
+#   jobs:
+#     ios-signing:
+#       permissions:
+#         contents: read
+#       uses: polinom-io/px-workflows-public/.github/workflows/ios-signing-check.yml@<sha> # vX.Y.Z
+#
+# Add `ios-signing` to the `needs` of the caller's `ci` gate job.
+name: ios-signing-check
+
+on:
+  workflow_call:
+    inputs:
+      skip-release-pr:
+        description: >-
+          Skip this job on a release-please pull request (branch release-please--*,
+          opened and last updated by a GitHub App): it reruns checks on a tree the
+          default branch already tested. A human push or edit runs it. false: always run
+        type: boolean
+        default: true
+      allow-committed-team:
+        description: >-
+          Allow a non-empty DEVELOPMENT_TEAM in a committed Signing.xcconfig (for a
+          team ID the repo may publish). Target build settings must still not set it
+        type: boolean
+        default: false
+      working-directory:
+        description: >-
+          Folder to check; only tracked files under it are read (for example the
+          folder of a Flutter app in a monorepo). Default: the whole repo
+        type: string
+        default: .
+      timeout-minutes:
+        description: Job timeout in minutes; a hung job is billed up to this limit
+        type: number
+        default: 3
+      runner:
+        description: >-
+          Runner label. Default ubuntu-slim (about a third of the standard Linux
+          rate): this job runs only this workflow's own steps, never the caller's
+          scripts. Pass a pinned image (ubuntu-24.04) if a job needs more
+        type: string
+        default: ubuntu-slim
+    outputs:
+      result:
+        description: "pass or fail"
+        value: ${{ jobs.check.outputs.result }}
+      problems:
+        description: Violations found, separated by "; "
+        value: ${{ jobs.check.outputs.problems }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # Release-please PRs rerun checks on a tree the default branch already tested.
+    if: ${{ !(inputs.skip-release-pr && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.user.type == 'Bot' && github.event.sender.type == 'Bot') }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.signing.outputs.result }}
+      problems: ${{ steps.signing.outputs.problems }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check signing settings
+        id: signing
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          ALLOW_COMMITTED_TEAM: ${{ inputs.allow-committed-team }}
+        run: |
+          set -euo pipefail
+          problems=()
+          projects=0
+
+          # Target-level signing keys in each tracked project file. Objects in a
+          # pbxproj start at two tabs ("<24 hex id> ... = {") and end with "};" at
+          # two tabs; the targets' configuration lists lead to their
+          # XCBuildConfiguration objects.
+          pbxproj_problems() {
+            awk -v file="$1" '
+              { sub(/\r$/, "") }
+              /^\t\t[0-9A-Fa-f]+ .*= \{/ {
+                cur = $1; isa[cur] = ""; inlist = 0
+                if ($0 ~ /\};[ \t]*$/) cur = ""
+                next
+              }
+              cur != "" && /^\t\t\};[ \t]*$/ { cur = ""; inlist = 0; next }
+              cur == "" { next }
+              /^[ \t]*isa = / { v = $0; sub(/.*isa = /, "", v); sub(/;.*/, "", v); isa[cur] = v; next }
+              /^[ \t]*name = / && !(cur in oname) { v = $0; sub(/.*name = /, "", v); sub(/;[ \t]*$/, "", v); gsub(/"/, "", v); oname[cur] = v; next }
+              /^[ \t]*buildConfigurationList = / { v = $0; sub(/.*buildConfigurationList = /, "", v); split(v, a, /[ ;]/); cfglist[cur] = a[1]; next }
+              /^[ \t]*buildConfigurations = \(/ { inlist = 1; next }
+              inlist && /^[ \t]*\);/ { inlist = 0; next }
+              inlist { v = $0; sub(/^[ \t]*/, "", v); split(v, a, /[ ,]/); members[cur] = members[cur] " " a[1]; next }
+              /^[ \t]*"?(DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER)(\[[^]]*\])?"? = / {
+                k = $0; sub(/^[ \t]*"?/, "", k); sub(/"? = .*/, "", k)
+                v = $0; sub(/^[^=]*= /, "", v); sub(/;[ \t]*$/, "", v)
+                if (v != "" && v != "\"\"") hits[cur] = hits[cur] (hits[cur] == "" ? "" : ", ") k
+                next
+              }
+              /^[ \t]*DevelopmentTeam = / {
+                v = $0; sub(/.*DevelopmentTeam = /, "", v); sub(/;[ \t]*$/, "", v)
+                if (v != "" && v != "\"\"") attr = 1
+                next
+              }
+              END {
+                if (attr) printf "%s: TargetAttributes sets DevelopmentTeam; remove it and set the team in an xcconfig\n", file
+                for (t in isa) {
+                  if (isa[t] !~ /^PBX(Native|Aggregate|Legacy)Target$/ || !(t in cfglist)) continue
+                  n = split(members[cfglist[t]], ids, " ")
+                  for (i = 1; i <= n; i++) {
+                    c = ids[i]
+                    if (hits[c] != "") printf "%s: target %s, configuration %s sets %s in its build settings; set it in an xcconfig instead\n", file, oname[t], oname[c], hits[c]
+                  }
+                }
+              }
+            ' "$1" | sort
+          }
+
+          while IFS= read -r -d '' f; do
+            case "$f" in
+              *.xcodeproj/project.pbxproj)
+                projects=$((projects + 1))
+                while IFS= read -r p; do problems+=("$p"); done < <(pbxproj_problems "$f")
+                ;;
+              Signing.local.xcconfig | */Signing.local.xcconfig)
+                problems+=("$f: Signing.local.xcconfig is tracked; remove it from git (git rm --cached) and git-ignore it")
+                ;;
+              Signing.xcconfig | */Signing.xcconfig)
+                if [ "$ALLOW_COMMITTED_TEAM" != true ]; then
+                  while IFS= read -r n; do
+                    problems+=("$f:$n: DEVELOPMENT_TEAM has a value; leave it empty here and set it in Signing.local.xcconfig")
+                  done < <(awk '
+                    { sub(/\r$/, ""); sub(/\/\/.*/, "") }
+                    /^[ \t]*DEVELOPMENT_TEAM(\[[^]]*\])?[ \t]*=/ {
+                      v = $0; sub(/^[^=]*=/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v)
+                      if (v != "" && v !~ /^\$[({][A-Za-z0-9_]+[)}]$/) print NR
+                    }' "$f")
+                fi
+                ;;
+            esac
+          done < <(git ls-files -z)
+
+          if [ "${#problems[@]}" -eq 0 ]; then result=pass; else result=fail; fi
+          joined=""
+          if [ "$result" = fail ]; then joined=$(printf '%s; ' "${problems[@]}"); joined=${joined%; }; fi
+          {
+            echo "result=$result"
+            echo "problems=$joined"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### iOS signing check: $result"
+            for p in "${problems[@]}"; do echo "- $p"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$projects" -eq 0 ]; then echo "::notice::No tracked .xcodeproj/project.pbxproj in this repo."; fi
+          for p in "${problems[@]}"; do echo "::error::$p"; done
+          if [ "$result" = fail ]; then exit 1; fi
+          echo "Signing settings come from xcconfig files only (${projects} project file(s) checked)."

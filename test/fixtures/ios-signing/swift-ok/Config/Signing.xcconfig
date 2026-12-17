@@ -1,0 +1,2 @@
+DEVELOPMENT_TEAM = $(PX_LOCAL_TEAM)
+#include? "Signing.local.xcconfig"

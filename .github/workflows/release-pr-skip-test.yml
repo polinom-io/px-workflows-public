@@ -10,6 +10,7 @@ on:
       - .github/workflows/ci-flutter.yml
       - .github/workflows/docs-numbering.yml
       - .github/workflows/gitignore-check.yml
+      - .github/workflows/ios-signing-check.yml
       - .github/workflows/lockfiles-check.yml
       - .github/workflows/pr-standard.yml
       - .github/workflows/security.yml
@@ -24,6 +25,7 @@ on:
       - .github/workflows/ci-flutter.yml
       - .github/workflows/docs-numbering.yml
       - .github/workflows/gitignore-check.yml
+      - .github/workflows/ios-signing-check.yml
       - .github/workflows/lockfiles-check.yml
       - .github/workflows/pr-standard.yml
       - .github/workflows/security.yml
