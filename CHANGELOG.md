@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.20.0](https://github.com/polinom-io/px-workflows-public/compare/v0.19.0...v0.20.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ci-swift:** run macOS on pull requests only with a label ([#92](https://github.com/polinom-io/px-workflows-public/issues/92))
+
+### Features
+
+* **ci-swift:** run macOS on pull requests only with a label ([#92](https://github.com/polinom-io/px-workflows-public/issues/92)) ([3eca756](https://github.com/polinom-io/px-workflows-public/commit/3eca7569c7221c82fa3304cb2e2b26c634e65698))
+* **ios-signing:** add a signing guard for iOS projects ([#91](https://github.com/polinom-io/px-workflows-public/issues/91)) ([77c4a98](https://github.com/polinom-io/px-workflows-public/commit/77c4a981b705610421de8213e0d550ba9f6ac6e5))
+
+
+### Bug Fixes
+
+* **security:** fail on malicious, unscored high and empty lockfiles ([#89](https://github.com/polinom-io/px-workflows-public/issues/89)) ([066f603](https://github.com/polinom-io/px-workflows-public/commit/066f603283990aa21d976691a604c62bf05cdde3))
+
 ## [0.19.0](https://github.com/polinom-io/px-workflows-public/compare/v0.18.1...v0.19.0) (2026-12-15)
 
 
