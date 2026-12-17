@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v3.0.2. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v3.1.0. Managed centrally; don't edit it here. -->
 
 # Coding standards
 
@@ -42,3 +42,11 @@ px-visibility: public
 ## 6. Lint and format
 
 6.1 Lint and format with Biome using the shared `@polinom-io/biome-config`; don't restate its rules. Never add ESLint or Prettier, or the archived `@polinom.io/eslint-config` and `@polinom.io/prettier-config`.
+
+## 7. Feature flags
+
+7.1 Flags are compile-time only: one committed config file per flavor or environment (Flutter: `--dart-define-from-file=config/<flavor>.json`), with no secrets (2.1), read through one typed class, never as scattered string lookups.
+
+7.2 Every flag has an owner role and a removal date in that file; remove the flag and its dead branch by that date.
+
+7.3 Remote flags, changed without a release, are not allowed until `data-and-security.md` allows them.
