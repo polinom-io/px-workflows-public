@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 ---
-<!-- Polinom.io shared AI context v3.1.0. Managed centrally; don't edit it here. -->
+<!-- Polinom.io shared AI context v3.2.0. Managed centrally; don't edit it here. -->
 
 # Polinom.io — global defaults
 
@@ -19,7 +19,7 @@ px-visibility: public
 
 2.4 **Stop and ask a human before:** deleting data, running migrations against shared environments, `npm publish`, changing DNS or email records, force-pushing.
 
-2.5 **Temporary privileges:** a step that needs a privilege the session lacks (token scope, cloud role, `sudo`) is a stop-and-ask: give the human one command that requests the narrowest privilege, runs the step and revokes it even if the step fails, `<request> && <step>; <revoke> || <revoke>` (context/engineering/ai-agents.md 6.7).
+2.5 **Temporary privileges:** a step that needs a privilege the session lacks (token scope, cloud role, `sudo`) is a stop-and-ask: give the human one command that requests the narrowest privilege, runs the step and revokes it even if the step fails, `<request> && <step>; <revoke> || <revoke>` (context/engineering/ai-agents.md 6.7). First check it is not already granted (`gh auth status`): one this session did not request was left by another session; don't use it, say so and give the revocation alone (ai-agents.md 6.8).
 
 2.6 **Public repos:** never copy internal context (accounts, people, infrastructure, risks, data rules) into a public repo, issue or PR. Files marked `visibility=internal` stay in private repos.
 
