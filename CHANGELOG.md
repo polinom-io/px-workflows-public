@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/polinom-io/px-workflows-public/compare/v0.22.0...v0.23.0) (2026-12-23)
+
+
+### Features
+
+* **mermaid:** add mermaid-check to render Mermaid blocks in Markdown ([#104](https://github.com/polinom-io/px-workflows-public/issues/104)) ([017bfa3](https://github.com/polinom-io/px-workflows-public/commit/017bfa3e1331beade28277f0dce717d12a65061a))
+
 ## [0.22.0](https://github.com/polinom-io/px-workflows-public/compare/v0.21.0...v0.22.0) (2026-12-23)
 
 
