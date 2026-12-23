@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/polinom-io/px-workflows-public/compare/v0.21.0...v0.22.0) (2026-12-23)
+
+
+### Features
+
+* **ios-signing:** read the Xcode 27 project.xcproj format ([#101](https://github.com/polinom-io/px-workflows-public/issues/101)) ([d59c7c7](https://github.com/polinom-io/px-workflows-public/commit/d59c7c7b5d7c64269bb4a00f54b7e113f4371c96))
+
 ## [0.21.0](https://github.com/polinom-io/px-workflows-public/compare/v0.20.1...v0.21.0) (2026-12-17)
 
 
