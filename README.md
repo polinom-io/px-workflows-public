@@ -22,7 +22,7 @@ jobs:
 | [`security.yml`](.github/workflows/security.yml) | Betterleaks (successor of gitleaks) for secrets (pull requests and pushes scan the full history of the checked-out ref, so an old finding in main fails pull requests too; the weekly schedule scans every branch) and OSV-Scanner on lockfiles, failing at CVSS >= 7, on malicious packages and on unscored HIGH/CRITICAL advisories, and on a lockfile it reads no packages from, as two steps of one `scan` job |
 | [`pr-standard.yml`](.github/workflows/pr-standard.yml) | PR title (Conventional Commit, ≤ 72 chars, all PRs) and body sections Summary, Test plan and Checklist (human and agent PRs) |
 | [`gitignore-check.yml`](.github/workflows/gitignore-check.yml) | `.gitignore` keeps the secrets block last; stack snippets in `gitignore/` have no `!` lines (`check` job) |
-| [`ios-signing-check.yml`](.github/workflows/ios-signing-check.yml) | iOS signing identities stay out of git: team and profile come from xcconfig files, never from a target's build settings, and `Signing.local.xcconfig` is never tracked (`check` job). See "iOS signing check" |
+| [`ios-signing-check.yml`](.github/workflows/ios-signing-check.yml) | iOS signing identities stay out of git: team and profile come from xcconfig files, never from a target's build settings, and `Signing.local.xcconfig` is never tracked; reads `project.pbxproj` and the Xcode 27 `project.xcproj` (`check` job). See "iOS signing check" |
 | [`gate.yml`](.github/workflows/gate.yml) | Final `ci / gate` check: fails if any job it is given failed, was cancelled or was skipped (`gate` job) |
 | [`docs-numbering.yml`](.github/workflows/docs-numbering.yml) | Docs use section-numbered x.y.z items with no bullet lists (`check` job); `files` takes glob patterns. Caller example in the file header |
 | [`agent-trigger-gate.yml`](.github/workflows/agent-trigger-gate.yml) | Trust gate for workflows that run an AI agent: output `trusted` is true only for OWNER, MEMBER or COLLABORATOR authors with write access, or allowed bots; untrusted authors are skipped, never a failure (`gate` job). Caller example in the file header |
@@ -182,7 +182,7 @@ A release-please pull request changes only the changelog, the manifest and versi
 
 ## iOS signing check
 
-`ios-signing-check.yml` keeps signing identities out of git in iOS projects (Swift or Flutter): the development team and provisioning profile are set in xcconfig files, a committed `Signing.xcconfig` leaves the team empty, and each developer's values live in a git-ignored `Signing.local.xcconfig` that it includes. It runs plain shell on Linux, no Xcode, and reads only tracked files.
+`ios-signing-check.yml` keeps signing identities out of git in iOS projects (Swift or Flutter): the development team and provisioning profile are set in xcconfig files, a committed `Signing.xcconfig` leaves the team empty, and each developer's values live in a git-ignored `Signing.local.xcconfig` that it includes. It runs shell and python3 on Linux, no Xcode, and reads only tracked files.
 
 ```yaml
 jobs:
@@ -200,6 +200,8 @@ jobs:
 4. Findings name the file, target, configuration and key, never the value. A repo with no tracked project file passes with a notice.
 5. Add the caller's job (`ios-signing` above, check `ios-signing / check`) to the `needs` of its `ci` gate job.
 6. Fails when a configuration of a signed target (app, app extension, unit tests or UI tests; frameworks and libraries are not checked) does not reach a tracked `Signing.xcconfig`: its base configuration, or else the base configuration of the project's configuration with the same name, must be `Signing.xcconfig` or include it through a chain of `#include` and `#include?` lines (paths relative to the including file). Untracked files in the chain, such as Flutter's `Generated.xcconfig` or CocoaPods files, are skipped, and so are paths outside the checked folder. The file reference is resolved through the project's groups (`<group>` and `SOURCE_ROOT` paths). This rule always applies, whatever `allow-committed-team` says.
+7. Reads the Xcode 27 project format too: a tracked `*.xcodeproj/project.xcproj` (JSON with comments and trailing commas) gets the same rules as a `project.pbxproj`. Its build settings may carry conditions: a key with `[config=Name]` counts for that configuration, one without counts for every project configuration, and other conditions (`[sdk=...]`) are kept in the finding. Base configurations come from the project's `configurations` and the target's `specialized-configurations`; their `file` resolves through the project's `files` paths, by path or by a unique file name. A key named `development-team` or `DevelopmentTeam` outside the build settings fails like `TargetAttributes`.
+8. Fails when a tracked `*.xcodeproj` folder has neither a `project.pbxproj` nor a `project.xcproj`, or when its project file cannot be parsed: a project the check cannot read never passes unchecked.
 
 ## Lockfile coverage
 
