@@ -106,6 +106,108 @@ def provenance_problems(body, session_id):
     return problems
 
 
+def repo_context_version(cwd):
+    """The context release the repo carries (ai-agents.md 10.10), or None when unknown.
+
+    Walks up from cwd to the repo root (a .git entry). A synced repo states it as px-ai-context in
+    .ai/global.md's frontmatter; the context source repo itself (context/global.md present) uses version.txt.
+    """
+    d = os.path.abspath(cwd) if cwd else ""
+    while d and not os.path.exists(os.path.join(d, ".git")):
+        parent = os.path.dirname(d)
+        d = "" if parent == d else parent
+    if not d:
+        return None
+    try:
+        with open(os.path.join(d, ".ai", "global.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        if text.startswith("---\n") and "\n---\n" in text[3:]:
+            for line in text[4:text.index("\n---\n", 3)].split("\n"):
+                m = re.match(r"^px-ai-context:\s*v?([0-9]+\.[0-9]+\.[0-9]+)\s*$", line)
+                if m:
+                    return m.group(1)
+    except OSError:
+        pass
+    if os.path.isfile(os.path.join(d, "context", "global.md")):
+        try:
+            with open(os.path.join(d, "version.txt"), encoding="utf-8") as fh:
+                return fh.read().strip().lstrip("v") or None
+        except OSError:
+            return None
+    return None
+
+
+STATE_DIR = os.path.join("~", ".claude", "px-session-context")
+SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+
+
+def state_file(session_id):
+    """Where the version a session loaded is kept; None for an id that is not a plain token."""
+    if not session_id or not SAFE_ID.match(session_id):
+        return None
+    return os.path.join(os.path.expanduser(STATE_DIR), session_id)
+
+
+def start_version(session_id):
+    path = state_file(session_id)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read().strip() or None
+    except (OSError, TypeError):
+        return None
+
+
+def session_start(event):
+    """SessionStart: record the context version the session loads and tell the agent what to write.
+
+    startup and clear load the context afresh, so they (re)record it; resume and compact keep the
+    version recorded when the session first loaded its rules.
+    """
+    version = repo_context_version(event.get("cwd") or "")
+    path = state_file(event.get("session_id") or "")
+    if version is None or path is None:
+        return 0
+    source = event.get("source") or "startup"
+    recorded = start_version(event.get("session_id"))
+    if recorded is None or source in ("startup", "clear"):
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(version + "\n")
+            recorded = version
+        except OSError:
+            return 0
+    print(f"Organization context {recorded} loaded at session start. End PR bodies with "
+          f"'Context: {recorded}' (ai-agents.md 10.10).")
+    return 0
+
+
+def context_problems(body, cwd, session_id=None):
+    """ai-agents.md 10.10: a Context line equal to the version the session loaded, which must
+    still be the repo's version; without a SessionStart record, the repo's version."""
+    current = repo_context_version(cwd)
+    if current is None:
+        return []
+    loaded = start_version(session_id)
+    if loaded is not None and loaded != current:
+        return [f"This session loaded context {loaded} but the repo now carries {current}: its rules are "
+                "out of date. Start a new session (or /clear) and retry (ai-agents.md 10.10)"]
+    expected = loaded or current
+    found = None
+    for line in body.split("\n"):
+        m = re.match(r"^Context:\s*v?(\S+)\s*$", line)
+        if m:
+            found = m.group(1)
+    if found is None:
+        return [f"Context line missing: add 'Context: {expected}', the context release your session loaded "
+                "(px-ai-context in .ai/global.md; ai-agents.md 10.10)"]
+    if found != expected:
+        return [f"Context is {found} but this repo now carries {expected}: your session loaded older rules. "
+                "Restart the session, or re-read AGENTS.md and the .ai/ files, then write "
+                f"'Context: {expected}' (ai-agents.md 10.10)"]
+    return []
+
+
 ASSIGNMENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.S)
 VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 
@@ -252,7 +354,8 @@ def finish(problems, title, body_file, inline, create, shell):
         problems.append("Inline body can't be checked; write it to a file and pass --body-file <file> (gh api: -F body=@<file>)")
     elif body_file is not None:
         body, err = read_file(body_file, shell)
-        problems += [err] if err else body_problems(body) + provenance_problems(body, shell.get("session_id"))
+        problems += [err] if err else (body_problems(body) + provenance_problems(body, shell.get("session_id"))
+                                       + context_problems(body, shell.get("cwd"), shell.get("session_id")))
     elif create:
         problems.append("No body given; write it to a file and pass --body-file <file>")
     return problems
@@ -266,6 +369,8 @@ def main():
         session_id = event.get("session_id") or ""
     except (ValueError, AttributeError):
         return 0
+    if event.get("hook_event_name") == "SessionStart":
+        return session_start(event)
     if not re.search(r"\bgh\s+(pr\s+(create|edit)|api\b.*pulls)", command):
         return 0
     segs = segments(command)

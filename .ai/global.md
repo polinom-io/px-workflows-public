@@ -1,8 +1,8 @@
 ---
 px-visibility: public
+px-managed: true
+px-ai-context: 3.3.0
 ---
-<!-- Polinom.io shared AI context v3.2.0. Managed centrally; don't edit it here. -->
-
 # Polinom.io — global defaults
 
 ## 1. Scope
@@ -23,7 +23,7 @@ px-visibility: public
 
 2.6 **Public repos:** never copy internal context (accounts, people, infrastructure, risks, data rules) into a public repo, issue or PR. Files marked `visibility=internal` stay in private repos.
 
-2.7 **Commits:** Conventional Commits; the PR title becomes the squash commit (see context/engineering/engineering.md). Agents end every commit, PR body and GitHub comment they write with the lines `Agent: <harness>/<model>`, `Agent-Session: <link or id, or none>` and `Autonomy: <level>` (context/engineering/ai-agents.md section 10); drafts made in chat carry them too.
+2.7 **Commits:** Conventional Commits; the PR title becomes the squash commit (see context/engineering/engineering.md). Agents end every commit, PR body and GitHub comment they write with the lines `Agent: <harness>/<model>`, `Agent-Session: <link or id, or none>`, `Autonomy: <level>` and, in PRs, `Context: <version>` (the context release the session loaded; context/engineering/ai-agents.md section 10); drafts made in chat carry them too.
 
 2.8 **Numbered docs:** in docs and context files, number every section (`## 4. Title`) and every item under it as `x.y`, with nested items and notes as `x.y.z`, so items can be cited ("data-and-security.md 3.19.1"). Add sections and items only at the end; never reuse a number, and renumber only in a major release that updates every live citation. Never use unnumbered (bullet) lists; tables are fine.
 

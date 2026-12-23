@@ -1,8 +1,7 @@
 ---
 px-visibility: public
+px-managed: true
 ---
-<!-- Polinom.io shared AI context v3.2.0. Managed centrally; don't edit it here. -->
-
 # UX/UI rules
 
 ## 1. Scope

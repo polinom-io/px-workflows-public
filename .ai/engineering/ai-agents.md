@@ -1,8 +1,7 @@
 ---
 px-visibility: public
+px-managed: true
 ---
-<!-- Polinom.io shared AI context v3.2.0. Managed centrally; don't edit it here. -->
-
 # AI agents
 
 ## 1. Scope
@@ -113,3 +112,4 @@ px-visibility: public
 
 10.9 A model provider reached through a public endpoint (for example Ollama behind ngrok) is used only with the traffic policy of `data-and-security.md` 3.7. Its provider name may appear in `Agent:`; its URL, token and account never appear in a PR, commit or comment.
 
+10.10 Context line: a PR body also ends with `Context: <version>`, the context release the session loaded at start: `px-ai-context` in the frontmatter of the repo's `.ai/global.md` (in the context source repo, `version.txt`). It lets a review tell whether a session that missed a rule had it. The same hook script runs at SessionStart: it records the version the session loads (`~/.claude/px-session-context/<session id>`; startup and /clear record it again, resume and compaction keep it) and tells the agent which line to write. When a PR is created or edited it requires the line where the repo states a version, and blocks when the line differs from the recorded version or when the repo moved to a newer version after the session started: the session runs on older rules, so start a new one or /clear before retrying. Commits and comments may carry it; only PR bodies are checked.
