@@ -1,8 +1,7 @@
 ---
 px-visibility: public
+px-managed: true
 ---
-<!-- Polinom.io shared AI context v3.2.0. Managed centrally; don't edit it here. -->
-
 # Engineering standards
 
 ## 1. Repository Structure
@@ -75,7 +74,7 @@ px-visibility: public
 
 1.4.24 `engineering/ai-agents-internal.md` (private repos): together with `ai-agents.md`.
 
-1.4.25 AGENTS.md holds this list in a block between `px-ai-index` markers that the context sync rewrites on every run from the files it copied and the triggers above. Don't edit inside the block; a file the sync sends needs a 1.4.N trigger here first (CI checks it). Repo-owned `.ai/` files with no item here are listed as "no trigger yet": add one here or describe them outside the block.
+1.4.25 AGENTS.md holds this list in a block between `px-ai-index` markers that the context sync rewrites on every run from the files it copied and the triggers above. Don't edit inside the block; a file the sync sends needs a 1.4.N trigger here first (CI checks it). Repo-owned `.ai/` files with no item here are listed as "no trigger yet": add one here or describe them outside the block. Synced `.ai/` files carry `px-managed: true` in their frontmatter, and `.ai/global.md` also carries `px-ai-context: <version>`, the one place that says which context release the repo has (Biome formats AGENTS.md but skips `.ai/`, so the version can't live in AGENTS.md's frontmatter). Report that version when a session seems to miss a rule.
 
 ## 2. Commits and PRs
 

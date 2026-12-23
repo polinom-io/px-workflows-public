@@ -1,8 +1,7 @@
 ---
 px-visibility: public
+px-managed: true
 ---
-<!-- Polinom.io shared AI context v3.2.0. Managed centrally; don't edit it here. -->
-
 # Authentication rules for products
 
 Baseline for every Polinom.io product (web, mobile, API) that signs users in. Decided 2026-12-03. A product that needs to deviate records an owner decision on its tracking issue first.
