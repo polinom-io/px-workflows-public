@@ -1,0 +1,13 @@
+{
+  "name": "px-mermaid-check-tools",
+  "private": true,
+  "description": "Pinned mermaid-cli for .github/workflows/mermaid-check.yml. Not published.",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@mermaid-js/mermaid-cli": "12.2.0",
+    "puppeteer": "25.19.0"
+  }
+}
