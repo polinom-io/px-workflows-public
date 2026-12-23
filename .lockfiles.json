@@ -2,7 +2,8 @@
   "$schema": "./schemas/lockfiles.schema.json",
   "version": 1,
   "units": [
-    { "root": "test/lockfiles", "manager": "uv", "install": "uv sync --locked --only-group test" }
+    { "root": "test/lockfiles", "manager": "uv", "install": "uv sync --locked --only-group test" },
+    { "root": "tools/mermaid", "manager": "pnpm", "install": "pnpm install --frozen-lockfile --ignore-scripts" }
   ],
   "ignore": ["test/fixtures/*"]
 }

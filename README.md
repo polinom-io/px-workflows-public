@@ -28,6 +28,7 @@ jobs:
 | [`agent-trigger-gate.yml`](.github/workflows/agent-trigger-gate.yml) | Trust gate for workflows that run an AI agent: output `trusted` is true only for OWNER, MEMBER or COLLABORATOR authors with write access, or allowed bots; untrusted authors are skipped, never a failure (`gate` job). Caller example in the file header |
 | [`tree-tested.yml`](.github/workflows/tree-tested.yml) | On a push to main, output `tested=true` when the pushed tree already passed in the merged pull request, so the caller skips its quality jobs and the gate accepts it (`tree` job, `tree-tested-job` in gate.yml). See "Skip repeat runs on main" |
 | [`lockfiles-check.yml`](.github/workflows/lockfiles-check.yml) | Every dependency manifest is covered by a committed lockfile, listed in `.lockfiles.json` and updated by Dependabot (`check` job) |
+| [`mermaid-check.yml`](.github/workflows/mermaid-check.yml) | Every Mermaid diagram in the given Markdown files renders (`check` job); `files` takes glob patterns. See "Mermaid check" |
 
 Inputs, required permissions and caller examples are in each file's header.
 
@@ -38,11 +39,11 @@ Jobs that run a caller's scripts, or this repo's scripts and tests, use a pinned
 | Image | Used by | Shell tools |
 |---|---|---|
 | `ubuntu-slim` | Tool-only jobs: security, pr-standard, gitignore, ios-signing, gate, tree-tested, release-please | bash 5.2 today (Ubuntu 24.04); not pinned, so these jobs run no caller scripts |
-| `ubuntu-24.04` | lockfiles, docs-numbering, agent gate, ci-swift's decision job, and every script test in this repo | bash 5.2 (the shell floor; `ubuntu-slim` runs on the same base) |
+| `ubuntu-24.04` | lockfiles, docs-numbering, agent gate, ci-swift's decision job, mermaid (it needs the image's Chrome), and every script test in this repo | bash 5.2 (the shell floor; `ubuntu-slim` runs on the same base) |
 | `ubuntu-26.04` | ci-node, ci-flutter, publish-node, publish-node-dry-run, ci-swift lint | bash 5.3 |
 | `macos-26` | ci-swift build and test | |
 
-Every job has a `timeout-minutes` limit a few times its usual duration (3 minutes for light jobs, 10 for security, publish and ci-node, 15 for ci-flutter, 20 for ci-swift on macOS), because a hung job is billed up to it; reusable workflows take a `timeout-minutes` input to raise it. Every workflow has a `runner` input: pass a pinned label to override the default. `lint.yml` runs a pinned shellcheck (not the runner's) and prints the bash, shellcheck and actionlint versions in each run.
+Every job has a `timeout-minutes` limit a few times its usual duration (3 minutes for light jobs, 10 for security, publish, ci-node and mermaid, 15 for ci-flutter, 20 for ci-swift on macOS), because a hung job is billed up to it; reusable workflows take a `timeout-minutes` input to raise it. Every workflow has a `runner` input: pass a pinned label to override the default. `lint.yml` runs a pinned shellcheck (not the runner's) and prints the bash, shellcheck and actionlint versions in each run.
 
 ## Security scans
 
@@ -287,3 +288,24 @@ The check applies the schema rules with jq, because no JSON Schema validator is 
 | [`schemas/pr-standard.json`](schemas/pr-standard.json) | Not a schema but the PR standard rules themselves (title types, pattern and length, required sections, checklist keywords, messages), validated by [`schemas/pr-standard.schema.json`](schemas/pr-standard.schema.json). `pr-standard.yml` holds an identical copy; local pre-PR checks should pin this file by tag instead of repeating the rules. |
 
 Pin a schema by tag: `https://raw.githubusercontent.com/polinom-io/px-workflows-public/<tag>/schemas/<file>`.
+
+## Mermaid check
+
+`mermaid-check.yml` renders every fenced `mermaid` block (backticks or tildes) in the Markdown files matched by `files` with mermaid-cli and headless Chrome, and fails on any block that does not render, with its file and line as an annotation.
+
+```yaml
+jobs:
+  mermaid:
+    permissions:
+      contents: read
+    uses: polinom-io/px-workflows-public/.github/workflows/mermaid-check.yml@<sha> # vX.Y.Z
+    with:
+      files: |
+        docs/**/*.md
+```
+
+1. A pattern that matches no file fails, like `docs-numbering.yml`. When no matched file has a Mermaid block, the job ends before installing anything. Blocks nested inside a longer fence (examples of Markdown) are text, not diagrams.
+2. mermaid-cli comes from this repo, never the caller's: the job checks out this workflow's own commit (`job.workflow_repository` at `job.workflow_sha`) and installs `tools/mermaid` with its lockfile, `--frozen-lockfile --ignore-scripts` and `PUPPETEER_SKIP_DOWNLOAD=1`. The versions are pinned exactly (`@mermaid-js/mermaid-cli` 12.2.0, `puppeteer` 25.x as mermaid-cli 12 requires), and Dependabot proposes updates as `fix(deps)` releases; a puppeteer major moves by hand together with mermaid-cli.
+3. The binary is the installed `mmdc` of `@mermaid-js/mermaid-cli`. Never run `npx mmdc` or `pnpm dlx mmdc`: they fetch `mmdc`, a different, unscoped npm package.
+4. Chrome is the runner's own (`google-chrome`, `google-chrome-stable`, `chromium` or `chromium-browser` on PATH), so the default runner is `ubuntu-24.04`, not `ubuntu-slim`, which has none. It runs with `--no-sandbox`, because Ubuntu 24.04 blocks the unprivileged user namespaces Chrome's sandbox needs; it renders only the caller's own diagrams, on a throwaway runner whose checkout token is not persisted.
+5. Outputs: `result` (`pass` or `fail`) and `blocks` (the number of blocks found). Add the caller's job (`mermaid` above, check `mermaid / check`) to the `needs` of its `ci` gate job.

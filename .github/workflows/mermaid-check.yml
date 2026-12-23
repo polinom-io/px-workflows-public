@@ -1,0 +1,249 @@
+# Reusable check that every Mermaid diagram in the given Markdown files renders.
+# Each fenced ```mermaid (or ~~~mermaid) block is rendered with mermaid-cli and
+# headless Chrome; a block that fails is reported with its file and line, and
+# the job fails. Files with no Mermaid block are skipped, and when no matched
+# file has one the job ends before installing anything.
+#
+# `files` takes glob patterns, one per line, relative to working-directory
+# (`**` matches any depth); a pattern matching no file fails, so a typo is not
+# a silent pass.
+#
+# mermaid-cli comes from this repo, not the caller's: the job checks out this
+# workflow's own commit (`job.workflow_repository` at `job.workflow_sha`) and
+# installs `tools/mermaid` from its lockfile, with every install script off.
+# Chrome is the runner's preinstalled browser (`ubuntu-24.04` has it;
+# `ubuntu-slim` does not), never a download. Chrome runs with `--no-sandbox`:
+# GitHub's Ubuntu 24.04 images block the unprivileged user namespaces its
+# sandbox needs, and it only renders the caller's own diagrams on a throwaway
+# runner whose token is not persisted.
+#
+# Caller example (pin by full commit SHA); the check is named `<caller job> / check`:
+#
+#   jobs:
+#     mermaid:
+#       permissions:
+#         contents: read
+#       uses: polinom-io/px-workflows-public/.github/workflows/mermaid-check.yml@<sha> # vX.Y.Z
+#       with:
+#         files: |
+#           docs/**/*.md
+#           README.md
+#
+# Add `mermaid` to the `needs` of the caller's `ci` gate job.
+name: mermaid-check
+
+on:
+  workflow_call:
+    inputs:
+      skip-release-pr:
+        description: >-
+          Skip this job on a release-please pull request (branch release-please--*,
+          opened and last updated by a GitHub App): it reruns checks on a tree the
+          default branch already tested. A human push or edit runs it. false: always run
+        type: boolean
+        default: true
+      files:
+        description: Glob patterns of the Markdown files to check, one per line, relative to working-directory (** matches any depth)
+        type: string
+        required: true
+      working-directory:
+        description: Directory the patterns are relative to
+        type: string
+        default: .
+      timeout-minutes:
+        description: Job timeout in minutes; a hung job is billed up to this limit
+        type: number
+        default: 10
+      runner:
+        description: >-
+          Runner label. Pin an image version, never -latest. Default ubuntu-24.04:
+          it has Chrome preinstalled (ubuntu-slim does not). Another image must
+          provide google-chrome, google-chrome-stable, chromium or chromium-browser on PATH
+        type: string
+        default: ubuntu-24.04
+    outputs:
+      result:
+        description: "pass or fail"
+        value: ${{ jobs.check.outputs.result }}
+      blocks:
+        description: Number of Mermaid blocks found in the matched files
+        value: ${{ jobs.check.outputs.blocks }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # Release-please PRs rerun checks on a tree the default branch already tested.
+    if: ${{ !(inputs.skip-release-pr && startsWith(github.head_ref, 'release-please--') && github.event.pull_request.user.type == 'Bot' && github.event.sender.type == 'Bot') }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.render.outputs.result || (steps.blocks.outputs.count == '0' && 'pass') || 'fail' }}
+      blocks: ${{ steps.blocks.outputs.count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # test/mermaid-check/run.sh extracts this script by step id.
+      - name: Find Mermaid blocks
+        id: blocks
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          FILES: ${{ inputs.files }}
+          BLOCKS_DIR: ${{ runner.temp }}/mermaid-blocks
+        shell: python3 {0}
+        run: |
+          # Writes each block to BLOCKS_DIR/NNNN.mmd and a line
+          # "NNNN<TAB>file<TAB>first line of the diagram" to BLOCKS_DIR/index.tsv.
+          import glob, os, re, sys
+
+          patterns = [p.strip() for p in os.environ.get("FILES", "").splitlines() if p.strip()]
+          if not patterns:
+              print("::error::no file patterns given (input `files`)")
+              sys.exit(1)
+          files, missing = [], []
+          for pattern in patterns:
+              found = sorted(p for p in glob.glob(pattern, recursive=True) if os.path.isfile(p))
+              if not found:
+                  missing.append(pattern)
+              files += [f for f in found if f not in files]
+          for pattern in missing:
+              print(f"::error::pattern matches no file: {pattern}")
+          if missing:
+              sys.exit(1)
+
+          out = os.environ["BLOCKS_DIR"]
+          os.makedirs(out, exist_ok=True)
+          OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*mermaid(?:[ \t].*)?$")
+          count = 0
+          with open(os.path.join(out, "index.tsv"), "w", encoding="utf-8") as index:
+              for name in files:
+                  with open(name, encoding="utf-8") as handle:
+                      lines = handle.read().splitlines()
+                  i = 0
+                  while i < len(lines):
+                      match = OPEN.match(lines[i])
+                      fence = re.match(r"^ {0,3}(`{3,}|~{3,})", lines[i])
+                      if not fence:
+                          i += 1
+                          continue
+                      mark = fence.group(1)
+                      close = re.compile(r"^ {0,3}" + re.escape(mark[0]) + "{" + str(len(mark)) + r",}[ \t]*$")
+                      end = i + 1
+                      while end < len(lines) and not close.match(lines[end]):
+                          end += 1
+                      if match:
+                          count += 1
+                          block = f"{count:04d}"
+                          with open(os.path.join(out, block + ".mmd"), "w", encoding="utf-8") as diagram:
+                              diagram.write("\n".join(lines[i + 1:end]) + "\n")
+                          index.write(f"{block}\t{name}\t{i + 2}\n")
+                      i = end + 1
+          print(f"Found {count} Mermaid block(s) in {len(files)} file(s).")
+          with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as output:
+              output.write(f"count={count}\n")
+
+      # This workflow's own repository and commit. Read through toJSON(job):
+      # actionlint 1.7.12 does not know job.workflow_* yet.
+      - name: Locate this workflow's commit
+        id: self
+        if: ${{ steps.blocks.outputs.count != '0' }}
+        env:
+          REPO: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          SHA: ${{ fromJSON(toJSON(job)).workflow_sha }}
+        run: |
+          if [ -z "$REPO" ] || ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::cannot tell this workflow's repository and commit (job.workflow_repository='$REPO', job.workflow_sha='$SHA')"
+            exit 1
+          fi
+          { echo "repo=$REPO"; echo "sha=$SHA"; } >> "$GITHUB_OUTPUT"
+
+      - name: Check out mermaid-cli pins
+        if: ${{ steps.blocks.outputs.count != '0' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.self.outputs.repo }}
+          ref: ${{ steps.self.outputs.sha }}
+          path: .px-mermaid-check
+          sparse-checkout: tools/mermaid
+          persist-credentials: false
+
+      - name: Set up pnpm
+        if: ${{ steps.blocks.outputs.count != '0' }}
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: .px-mermaid-check/tools/mermaid/package.json
+
+      - name: Set up Node
+        if: ${{ steps.blocks.outputs.count != '0' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .px-mermaid-check/tools/mermaid/.nvmrc
+
+      - name: Install mermaid-cli
+        if: ${{ steps.blocks.outputs.count != '0' }}
+        working-directory: .px-mermaid-check/tools/mermaid
+        env:
+          # pnpm 10 runs no dependency build script unless listed in
+          # onlyBuiltDependencies (puppeteer is not), and puppeteer's would only
+          # download Chrome; both stay off.
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      # test/mermaid-check/run.sh extracts this script by step id.
+      - name: Render Mermaid blocks
+        id: render
+        if: ${{ steps.blocks.outputs.count != '0' }}
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          BLOCKS_DIR: ${{ runner.temp }}/mermaid-blocks
+          # The installed binary of @mermaid-js/mermaid-cli. Never `npx mmdc` or
+          # `pnpm dlx mmdc`: they fetch the unrelated unscoped npm package `mmdc`.
+          MMDC: ${{ github.workspace }}/.px-mermaid-check/tools/mermaid/node_modules/.bin/mmdc
+        run: |
+          set -uo pipefail
+          # CHROME_PATH (unset here) lets the tests point at a browser off PATH.
+          chrome="${CHROME_PATH:-}"
+          for name in google-chrome google-chrome-stable chromium chromium-browser; do
+            if [ -n "$chrome" ]; then break; fi
+            chrome=$(command -v "$name") || chrome=""
+          done
+          if [ -z "$chrome" ]; then
+            echo "::error::no Chrome or Chromium on PATH; use a runner that has one (default ubuntu-24.04)"
+            echo "result=fail" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          config="$BLOCKS_DIR/puppeteer-config.json"
+          printf '{ "executablePath": "%s", "args": ["--no-sandbox"] }\n' "$chrome" > "$config"
+
+          failed=0
+          checked=0
+          while IFS=$'\t' read -r block file line; do
+            checked=$((checked + 1))
+            if ! err=$("$MMDC" --quiet --puppeteerConfigFile "$config" \
+                  --input "$BLOCKS_DIR/$block.mmd" --output "$BLOCKS_DIR/$block.svg" 2>&1); then
+              failed=$((failed + 1))
+              at=$line
+              if [[ "$err" =~ [Pp]arse\ error\ on\ line\ ([0-9]+) ]]; then
+                at=$((line + BASH_REMATCH[1] - 1))
+              fi
+              reason=$(grep -m1 -iE 'error' <<<"$err" || head -n1 <<<"$err")
+              echo "::error file=$file,line=$at::Mermaid block does not render: ${reason:0:300}"
+              # The message without stack frames, at most 8 lines.
+              printf '%s:%s: Mermaid block does not render\n%s\n\n' "$file" "$at" \
+                "$(grep -v '^[[:space:]]*at ' <<<"$err" | head -n 8)" >&2
+            fi
+          done < "$BLOCKS_DIR/index.tsv"
+
+          if [ "$failed" -eq 0 ]; then result=pass; else result=fail; fi
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Mermaid check: $result"
+            echo "$checked block(s) rendered, $failed failed."
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          echo "Rendered $checked Mermaid block(s); $failed failed."
+          if [ "$failed" -ne 0 ]; then exit 1; fi

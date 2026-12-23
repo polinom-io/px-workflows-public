@@ -1,5 +1,5 @@
-# Weekly updates for the actions pinned in .github/workflows and the uv lock of
-# the test tools in test/lockfiles. Minor and patch
+# Weekly updates for the actions pinned in .github/workflows, the uv lock of
+# the test tools in test/lockfiles and the pnpm lock of tools/mermaid. Minor and patch
 # updates are grouped; majors get their own PR. Titles follow Conventional Commits.
 version: 2
 updates:
@@ -21,3 +21,18 @@ updates:
     commit-message:
       prefix: test
       include: scope        # test(deps): bump …
+  - package-ecosystem: npm
+    directory: /tools/mermaid   # pnpm-lock.yaml of mermaid-check.yml
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: fix
+      include: scope        # fix(deps): bump … (callers get it in a release)
+    groups:
+      mermaid-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # mermaid-cli 12 accepts puppeteer ^25 only; move both together by hand.
+      - dependency-name: puppeteer
+        update-types: ["version-update:semver-major"]
