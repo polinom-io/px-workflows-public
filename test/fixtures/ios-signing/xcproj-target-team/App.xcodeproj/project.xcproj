@@ -1,0 +1,49 @@
+{
+  // Synthetic Xcode 27 project for the ios-signing tests.
+  "default-configuration": "Release",
+  "configurations": [
+    { "name": "Debug", "file": "Signing.xcconfig" },
+    { "name": "Release", "file": "Signing.xcconfig" },
+  ],
+  "files": [
+    { "kind": "folder", "path": "App", "target-membership": [ "App" ] },
+    { "path": "Config/Signing.xcconfig" },
+    {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/App.app", "id": "A1", "type": "wrapper.application", "index": false },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "App",
+      "id": "A2",
+      "product": "Products/App.app",
+      "product-type": "application",
+      "specialized-configurations": [
+        { "name": "Debug", "file": "Signing.xcconfig" },
+        { "name": "Release", "file": "Signing.xcconfig" },
+      ],
+      "build-settings": {
+        "CODE_SIGN_STYLE": "Automatic",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "DEVELOPMENT_TEAM[config=Release]": "ABCDE12345",
+        "PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]": "ABCDE12345 Dev",
+      },
+    }, {
+      "name": "Kit",
+      "id": "A3",
+      "product": "Products/Kit.framework",
+      "product-type": "framework",
+      "build-settings": {
+        "DEVELOPMENT_TEAM": "",
+      },
+    },
+  ],
+  "build-settings": {
+    "SDKROOT": "iphoneos",
+    "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
+  },
+}

@@ -1,12 +1,12 @@
 # Reusable check that iOS signing identities stay out of git: the development
 # team and provisioning profile come from xcconfig files, never from a target's
-# build settings, and the local signing file is never committed. Plain shell on
-# Linux; no Xcode needed. Every tracked file in the repo is checked, whatever
+# build settings, and the local signing file is never committed. Shell and
+# python3 on Linux; no Xcode needed. Every tracked file in the repo is checked, whatever
 # the layout (Flutter `ios/Runner.xcodeproj` and `ios/Flutter/`, Swift
 # `*.xcodeproj` and `Config/`, or any other path).
 #
 # Fails when:
-#   - a tracked `*.xcodeproj/project.pbxproj` sets DEVELOPMENT_TEAM or
+#   - a tracked project file sets DEVELOPMENT_TEAM or
 #     PROVISIONING_PROFILE_SPECIFIER (including `[sdk=...]` variants) to a
 #     non-empty value in a target's build configurations, or sets a non-empty
 #     `DevelopmentTeam` in the project's TargetAttributes;
@@ -20,6 +20,10 @@
 #     does not reach a tracked `Signing.xcconfig` through its base
 #     configuration, or the project's base configuration of the same name, and
 #     their `#include` / `#include?` chains (untracked files are skipped).
+#   - a tracked `*.xcodeproj` folder has no `project.pbxproj` or `project.xcproj`,
+#     or its project file cannot be parsed.
+# Both project formats are read: `project.pbxproj` and the Xcode 27
+# `project.xcproj` (JSON with comments and trailing commas), with the same rules.
 # Findings name the file, target, configuration and key, never the value. Paths
 # are relative to `working-directory`.
 #
@@ -246,13 +250,169 @@ jobs:
             return 1
           }
 
+          # The same scan for the Xcode 27 project format, `project.xcproj`: JSON with
+          # comments and trailing commas. It prints the same problem and "base" lines.
+          # Build settings may carry conditions (`KEY[config=Debug]`, `KEY[sdk=...]`); a
+          # key without `[config=...]` applies to every project configuration, and a
+          # setting inside a named configuration entry applies to that configuration.
+          # Base files ("file") resolve through the project's `files` paths, by path or
+          # by unique file name; any other name is taken as a path from the project folder.
+          xcproj_scan() {
+            python3 -I - "$1" "$ALLOW_COMMITTED_TEAM" <<'PY' | sort
+          import json, os, re, sys
+
+          path, allow_team = sys.argv[1], sys.argv[2] == "true"
+
+
+          def strip(text, drop):
+              # Copy text outside strings through drop(text, i), which returns the index
+              # to continue from (i to keep the character).
+              out, i, n = [], 0, len(text)
+              while i < n:
+                  if text[i] == '"':
+                      j = i + 1
+                      while j < n and text[j] != '"':
+                          j += 2 if text[j] == "\\" else 1
+                      out.append(text[i:j + 1]); i = j + 1
+                      continue
+                  k = drop(text, i)
+                  if k == i:
+                      out.append(text[i]); i += 1
+                  else:
+                      i = k
+              return "".join(out)
+
+
+          def comment(text, i):
+              if text.startswith("//", i):
+                  j = text.find("\n", i)
+                  return len(text) if j < 0 else j
+              if text.startswith("/*", i):
+                  j = text.find("*/", i + 2)
+                  return len(text) if j < 0 else j + 2
+              return i
+
+
+          def trailing_comma(text, i):
+              if text[i] == "," and re.match(r"\s*[]}]", text[i + 1:i + 200] or "x"):
+                  return i + 1
+              return i
+
+
+          try:
+              with open(path, encoding="utf-8") as handle:
+                  project = json.loads(strip(strip(handle.read(), comment), trailing_comma))
+              if not isinstance(project, dict):
+                  raise ValueError("not an object")
+          except (ValueError, UnicodeDecodeError) as error:
+              print(f"{path}: could not be read as a project file ({type(error).__name__}); fix it so the check can verify its signing settings")
+              sys.exit(0)
+
+          KEY = re.compile(r"(DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER)((?:\[[^]]*\])*)")
+          ATTRIBUTE = re.compile(r"(?i)development[-_]?team")
+          SIGNED = re.compile(r"(com\.apple\.product-type\.)?(application|app-extension|extensionkit-extension|watchkit2-extension|bundle\.unit-test|bundle\.ui-testing)")
+
+
+          def entries(value):
+              return [e for e in value if isinstance(e, dict)] if isinstance(value, list) else []
+
+
+          configs = [e["name"] for e in entries(project.get("configurations")) if isinstance(e.get("name"), str)]
+
+
+          def hits(node, config=None, found=None, attributes=None):
+              # Signing keys with a value, as {configuration: [key, ...]}, and whether a
+              # team attribute (not a build setting) is set.
+              found = {} if found is None else found
+              attributes = [] if attributes is None else attributes
+              if isinstance(node, dict):
+                  if isinstance(node.get("name"), str) and node["name"] in configs:
+                      config = node["name"]
+                  for key, value in node.items():
+                      if key == "targets":
+                          continue
+                      set_ = value not in ("", None, [], {})
+                      match = KEY.fullmatch(key)
+                      if match and set_:
+                          conditions = re.findall(r"\[([^]]*)\]", match.group(2))
+                          names = [c[len("config="):] for c in conditions if c.startswith("config=")]
+                          shown = match.group(1) + "".join(f"[{c}]" for c in conditions if not c.startswith("config="))
+                          for name in names or ([config] if config else configs or ["(all)"]):
+                              found.setdefault(name, []).append(shown)
+                      elif ATTRIBUTE.fullmatch(key) and set_ and isinstance(value, (str, int)):
+                          attributes.append(key)
+                      else:
+                          hits(value, config, found, attributes)
+              elif isinstance(node, list):
+                  for value in node:
+                      hits(value, config, found, attributes)
+              return found, attributes
+
+
+          def file_paths(items, prefix=""):
+              for entry in entries(items):
+                  own = entry.get("path") if isinstance(entry.get("path"), str) else ""
+                  full = os.path.normpath(os.path.join(prefix, own)) if own else prefix
+                  if entry.get("kind") == "group":
+                      yield from file_paths(entry.get("children"), full)
+                  elif own and not own.startswith("<"):
+                      yield full
+
+
+          paths = list(file_paths(project.get("files")))
+
+
+          def resolve(name):
+              if not isinstance(name, str) or name == "":
+                  return "-"
+              if name in paths:
+                  return name
+              same = [p for p in paths if os.path.basename(p) == name]
+              return same[0] if len(same) == 1 else name
+
+
+          project_found, project_attributes = hits(project)
+          if not allow_team:
+              for config in configs:
+                  teams = [k for k in project_found.get(config, []) if k.startswith("DEVELOPMENT_TEAM")]
+                  if teams:
+                      print(f"{path}: project configuration {config} sets {', '.join(teams)}; leave it empty and set the team in Signing.local.xcconfig")
+          if project_attributes:
+              print(f"{path}: the project sets {project_attributes[0]}; remove it and set the team in an xcconfig")
+
+          project_base = {e.get("name"): e.get("file") for e in entries(project.get("configurations"))}
+          for target in entries(project.get("targets")):
+              name = target.get("name", "?")
+              found, attributes = hits(target)
+              for config in sorted(found):
+                  print(f"{path}: target {name}, configuration {config} sets {', '.join(found[config])} in its build settings; set it in an xcconfig instead")
+              if attributes:
+                  print(f"{path}: target {name} sets {attributes[0]}; remove it and set the team in an xcconfig")
+              if not SIGNED.match(str(target.get("product-type", ""))):
+                  continue
+              target_base = {e.get("name"): e.get("file") for e in entries(target.get("specialized-configurations"))}
+              for config in configs:
+                  print(f"base\t{name}\t{config}\t{resolve(target_base.get(config))}\t{resolve(project_base.get(config))}")
+          PY
+          }
+
           files=()
           while IFS= read -r -d '' f; do files+=("$f"); tracked[$f]=1; done < <(git ls-files -z)
 
+          # Every tracked *.xcodeproj folder must hold a project file this check reads,
+          # so a new or unknown format fails instead of passing unchecked.
+          declare -A xcodeprojs=() read_projects=()
+          for f in "${files[@]}"; do
+            case "$f" in *.xcodeproj/*) xcodeprojs[${f%%.xcodeproj/*}.xcodeproj]=1 ;; esac
+          done
+
           for f in "${files[@]}"; do
             case "$f" in
-              *.xcodeproj/project.pbxproj)
+              *.xcodeproj/project.pbxproj | *.xcodeproj/project.xcproj)
                 projects=$((projects + 1))
+                read_projects[${f%/*}]=1
+                scan=pbxproj_scan
+                if [[ "$f" == *.xcproj ]]; then scan=xcproj_scan; fi
                 projdir=$(dirname "$(dirname "$f")")
                 while IFS= read -r p; do
                   if [[ "$p" != base$'\t'* ]]; then problems+=("$p"); continue; fi
@@ -266,7 +426,7 @@ jobs:
                   if [ "$reached" = no ]; then
                     problems+=("$f: target $target, configuration $config does not reach Signing.xcconfig through its base configuration or the project's; set a base configuration whose #include chain reaches it")
                   fi
-                done < <(pbxproj_scan "$f")
+                done < <("$scan" "$f")
                 ;;
               Signing.local.xcconfig | */Signing.local.xcconfig)
                 problems+=("$f: Signing.local.xcconfig is tracked; remove it from git (git rm --cached) and git-ignore it")
@@ -286,6 +446,12 @@ jobs:
             esac
           done
 
+          for d in "${!xcodeprojs[@]}"; do
+            if [ -z "${read_projects[$d]:-}" ]; then
+              problems+=("$d: no tracked project.pbxproj or project.xcproj; the check cannot read this project, so track its project file")
+            fi
+          done
+
           if [ "${#problems[@]}" -eq 0 ]; then result=pass; else result=fail; fi
           joined=""
           if [ "$result" = fail ]; then joined=$(printf '%s; ' "${problems[@]}"); joined=${joined%; }; fi
@@ -297,7 +463,7 @@ jobs:
             echo "### iOS signing check: $result"
             for p in "${problems[@]}"; do echo "- $p"; done
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$projects" -eq 0 ]; then echo "::notice::No tracked .xcodeproj/project.pbxproj in this repo."; fi
+          if [ "$projects" -eq 0 ]; then echo "::notice::No tracked .xcodeproj/project.pbxproj or project.xcproj in this repo."; fi
           for p in "${problems[@]}"; do echo "::error::$p"; done
           if [ "$result" = fail ]; then exit 1; fi
           echo "Signing settings come from xcconfig files only (${projects} project file(s) checked)."
