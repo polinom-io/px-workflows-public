@@ -49,3 +49,11 @@ px-managed: true
 7.2 Every flag has an owner role and a removal date in that file; remove the flag and its dead branch by that date.
 
 7.3 Remote flags, changed without a release, are not allowed until `data-and-security.md` allows them.
+
+## 8. Scripts and hooks
+
+8.1 Repo scripts and agent hooks use one of two languages, chosen by what the script does. Python, standard library only unless the repo already locks its Python dependencies: every agent hook, and any script that parses JSON, text or shell commands. Shell: scripts that only chain commands, up to about 100 lines, and bootstrap scripts that run before Python is installed.
+
+8.2 Node only in repos whose product already uses it, for that repo's own tooling; never for a hook or script shared between repos.
+
+8.3 Existing scripts move to the language 8.1 gives them when they are changed for another reason. A rewrite made only to save CI needs a measurement first: a job that already runs under a minute costs the same after it (`engineering.md` 9.11).

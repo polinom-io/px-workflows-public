@@ -6,19 +6,16 @@ px-managed: true
 
 ## 1. Repository Structure
 
-1.1 Every repository should always contain the following files: 
+1.1 Every repository contains these files:
 
-1.1.1 README.md
-
-1.1.2 .gitignore
-
-1.1.3 CODEOWNERS
-
-1.1.4 .ai folder with
-
-1.1.5 .ai/project-overview.md (repo-owned, not synced: what the product does, users, architecture)
-
-1.1.6 .ai/business-rules.md (repo-owned, not synced: domain rules the code must keep)
+| # | File | Purpose |
+| --- | --- | --- |
+| 1.1.1 | `README.md` | What the repo is, how to set it up and how to use it |
+| 1.1.2 | `.gitignore` | Files git must not track, built as in 1.3 |
+| 1.1.3 | `CODEOWNERS` | Who must review each path |
+| 1.1.4 | `.ai/` | Context for agents: the synced files (1.4) and the two below |
+| 1.1.5 | `.ai/project-overview.md` | Repo-owned, not synced: what the product does, users, architecture |
+| 1.1.6 | `.ai/business-rules.md` | Repo-owned, not synced: domain rules the code must keep |
 
 1.2 Community health files (`SECURITY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, issue and PR templates) come from the org `.github` repo, which GitHub applies to every repo without its own. Templates don't copy them; a repo adds its own only when it needs a different policy.
 
@@ -26,53 +23,33 @@ px-managed: true
 
 1.4 Load `.ai/` context lazily. CLAUDE.md @-imports only `.ai/global.md`, `.ai/engineering/engineering.md` (commit, signing and branch rules apply to almost every session) and, in private repos, `.ai/data-and-security.md`. AGENTS.md lists the other `.ai/` files, each with a "read when" trigger, and you read a file when its trigger applies:
 
-1.4.1 `project-overview.md`: before planning, scoping or explaining work in this repo.
-
-1.4.2 `business-rules.md`: before changing domain logic, data models or validations.
-
-1.4.3 `engineering/security-rules.md` (private repos): before touching auth, secrets, dependencies, CI permissions or personal data.
-
-1.4.4 `engineering/tech-stacks/tech-stacks.md`, then the stack files present: before writing or reviewing code.
-
-1.4.5 `engineering/ux-ui.md`: before designing or changing screens, flows, UI copy, accessibility or analytics events.
-
-1.4.6 `engineering/authentication.md`: before building sign-in, account recovery, passwords, sessions or admin access.
-
-1.4.7 `engineering/ai-delegation.md`: before choosing a model, spawning subagents or handing work to another model or harness.
-
-1.4.8 `engineering/testing-guidelines.md`: before writing tests or a PR test plan.
-
-1.4.9 `engineering/cloud-providers/aws.md` (private repos): before AWS work.
-
-1.4.10 `glossary.md`: before translating or writing Spanish and English text with legal, tax or product terms.
-
-1.4.11 `brand-internal.md` (private repos): before customer-facing text or documents.
-
-1.4.12 `company-internal.md` (private repos): before invoices, contracts or account questions.
-
-1.4.13 `company-public.md` (public repos): before describing Polinom.io publicly.
-
-1.4.14 `engineering/coding-standards.md`: before writing or reviewing code in any stack (secrets, dependencies, input and logging, design tokens, lint and format).
-
-1.4.15 `engineering/architecture.md`: before designing or reviewing the structure of a product, API, mobile app or AI feature, (AI agents: `ai-agents.md`).
-
-1.4.16 `engineering/architecture-internal.md` (private repos): together with `architecture.md`, before designing anything that handles L3 or L4 data.
-
-1.4.17 `engineering/ai-delegation-internal.md` (private repos): together with `ai-delegation.md`.
-
-1.4.18 `engineering/testing-guidelines-internal.md` (private repos): together with `testing-guidelines.md`.
-
-1.4.19 `data-protection.md`: before handling personal or client data, choosing what goes into a prompt, or automating a browser. In private repos `data-and-security.md` adds the approved tools.
-
-1.4.20 `engineering/security-baseline.md`: before touching auth, secrets, dependencies, CI permissions or personal data; in private repos together with `security-rules.md`.
-
-1.4.21 `brand.md`: before customer-facing text, documents or visual design; in private repos together with `brand-internal.md`.
-
-1.4.22 `engineering/cloud-providers/aws-guidance.md`: before AWS work; in private repos together with `aws.md`.
-
-1.4.23 `engineering/ai-agents.md`: before building, configuring or running an AI agent, adding a RAG index, proposing a learning for shared context, or running an agent above level 2 (section 6, autonomy).
-
-1.4.24 `engineering/ai-agents-internal.md` (private repos): together with `ai-agents.md`.
+| # | File in `.ai/` | Repos | Read it |
+| --- | --- | --- | --- |
+| 1.4.1 | `project-overview.md` | all | before planning, scoping or explaining work in this repo. |
+| 1.4.2 | `business-rules.md` | all | before changing domain logic, data models or validations. |
+| 1.4.3 | `engineering/security-rules.md` | private | before touching auth, secrets, dependencies, CI permissions or personal data. |
+| 1.4.4 | `engineering/tech-stacks/tech-stacks.md`, then the stack files present | all | before writing or reviewing code. |
+| 1.4.5 | `engineering/ux-ui.md` | all | before designing or changing screens, flows, UI copy, accessibility or analytics events. |
+| 1.4.6 | `engineering/authentication.md` | all | before building sign-in, account recovery, passwords, sessions or admin access. |
+| 1.4.7 | `engineering/ai-delegation.md` | all | before choosing a model, spawning subagents or handing work to another model or harness. |
+| 1.4.8 | `engineering/testing-guidelines.md` | all | before writing tests or a PR test plan. |
+| 1.4.9 | `engineering/cloud-providers/aws.md` | private | before AWS work. |
+| 1.4.10 | `glossary.md` | all | before translating or writing Spanish and English text with legal, tax or product terms. |
+| 1.4.11 | `brand-internal.md` | private | before customer-facing text or documents. |
+| 1.4.12 | `company-internal.md` | private | before invoices, contracts or account questions. |
+| 1.4.13 | `company-public.md` | public | before describing Polinom.io publicly. |
+| 1.4.14 | `engineering/coding-standards.md` | all | before writing or reviewing code in any stack (secrets, dependencies, input and logging, design tokens, lint and format). |
+| 1.4.15 | `engineering/architecture.md` | all | before designing or reviewing the structure of a product, API, mobile app or AI feature, (AI agents: `ai-agents.md`). |
+| 1.4.16 | `engineering/architecture-internal.md` | private | together with `architecture.md`, before designing anything that handles L3 or L4 data. |
+| 1.4.17 | `engineering/ai-delegation-internal.md` | private | together with `ai-delegation.md`. |
+| 1.4.18 | `engineering/testing-guidelines-internal.md` | private | together with `testing-guidelines.md`. |
+| 1.4.19 | `data-protection.md` | all | before handling personal or client data, choosing what goes into a prompt, or automating a browser. In private repos `data-and-security.md` adds the approved tools. |
+| 1.4.20 | `engineering/security-baseline.md` | all | before touching auth, secrets, dependencies, CI permissions or personal data; in private repos together with `security-rules.md`. |
+| 1.4.21 | `brand.md` | all | before customer-facing text, documents or visual design; in private repos together with `brand-internal.md`. |
+| 1.4.22 | `engineering/cloud-providers/aws-guidance.md` | all | before AWS work; in private repos together with `aws.md`. |
+| 1.4.23 | `engineering/ai-agents.md` | all | before building, configuring or running an AI agent, adding a RAG index, proposing a learning for shared context, or running an agent above level 2 (section 6, autonomy). |
+| 1.4.24 | `engineering/ai-agents-internal.md` | private | together with `ai-agents.md`. |
+| 1.4.26 | `engineering/documentation.md` | all | before creating or restructuring a document, README or context file. |
 
 1.4.25 AGENTS.md holds this list in a block between `px-ai-index` markers that the context sync rewrites on every run from the files it copied and the triggers above. Don't edit inside the block; a file the sync sends needs a 1.4.N trigger here first (CI checks it). Repo-owned `.ai/` files with no item here are listed as "no trigger yet": add one here or describe them outside the block. Synced `.ai/` files carry `px-managed: true` in their frontmatter, and `.ai/global.md` also carries `px-ai-context: <version>`, the one place that says which context release the repo has (Biome formats AGENTS.md but skips `.ai/`, so the version can't live in AGENTS.md's frontmatter). Report that version when a session seems to miss a rule.
 
@@ -119,6 +96,22 @@ px-managed: true
 4.7 Clean up only what this session created: list the branches and worktrees you will delete by name first. Any other ref belongs to another session: report it and ask; never run `git branch -D` or `git worktree remove` on it.
 
 4.8 Before every commit or push, check where you are (`pwd`, `git branch --show-current`) and pass explicit paths (`git -C <path>`). A session's working directory may not be the checkout you think, and `git add -A` there commits other sessions' files.
+
+4.9 Each work branch has one owner: the session that created it, named by `Agent-Session` in the PR body. Only the owner pushes to it. Any other session, event agent or reviewer comments on the PR, messages the owner, or opens a PR against that branch from its own.
+
+4.10 Ownership moves only through a PR comment by the current owner after its last push: `handoff to <session id>`. The new owner fetches before its first commit. Treat an owner you can't reach as active, and ask the human.
+
+4.11 Update a branch from `main` only when GitHub shows a conflict; a PR that is merely behind `main` stays as it is, because the squash-merge applies its diff to the current `main`. On a conflict the owner runs `git fetch origin && git merge origin/main`, resolves, tests, commits signed and pushes. When that merge would bring in a lot, or the PR has no review yet, recreate instead: a new branch from `origin/main` with the same diff, a new PR, and the old one closed with "Superseded by #N".
+
+4.12 Never use "Update branch", "Resolve conflicts" or `gh pr update-branch`, never `git pull` from `main` into a work branch, and never rebase or force-push a pushed branch: a ruleset rejects the force-push. To clean its history, recreate the branch (4.11).
+
+4.13 Subagents, local models and other delegates return diffs or drafts and never commit: the owner reviews, tests and commits. Delegates that write in parallel get one worktree each, on disjoint paths.
+
+4.14 Before editing a file, check whether another open PR changes it; if so, wait for that PR or agree the order with its owner. On a conflict in a generated file, take `main`'s version and regenerate it, never merge it by hand.
+
+4.15 No stacked PRs: every branch starts from `main`, and one that needs another waits for it to merge.
+
+4.16 A PR without conflicts that misses a required check because the check was renamed on `main`: its owner closes and reopens it, never merges `main` into it. Never close a bot's PR for this: merge it as it is or wait for the bot's next run.
 
 ## 5. Claude Code in IDEs
 
