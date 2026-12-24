@@ -20,7 +20,7 @@ jobs:
 | [`publish-node.yml`](.github/workflows/publish-node.yml) | Publish a release tag to GitHub Packages after the CI gates, an optional `check-script` and with `access` |
 | [`publish-node-dry-run.yml`](.github/workflows/publish-node-dry-run.yml) | The same gates and `pnpm publish --dry-run` for pull requests, with `packages: read` only |
 | [`security.yml`](.github/workflows/security.yml) | Betterleaks (successor of gitleaks) for secrets (pull requests and pushes scan the full history of the checked-out ref, so an old finding in main fails pull requests too; the weekly schedule scans every branch) and OSV-Scanner on lockfiles, failing at CVSS >= 7, on malicious packages and on unscored HIGH/CRITICAL advisories, and on a lockfile it reads no packages from, as two steps of one `scan` job |
-| [`pr-standard.yml`](.github/workflows/pr-standard.yml) | PR title (Conventional Commit, ≤ 72 chars, all PRs) and body sections Summary, Test plan and Checklist (human and agent PRs) |
+| [`pr-standard.yml`](.github/workflows/pr-standard.yml) | PR title (Conventional Commit, ≤ 72 chars, all PRs) and body sections Summary, Test plan and Checklist (human and agent PRs); no PR or commit by the shared admin account and no web-UI merge commit (all PRs) |
 | [`gitignore-check.yml`](.github/workflows/gitignore-check.yml) | `.gitignore` keeps the secrets block last; stack snippets in `gitignore/` have no `!` lines (`check` job) |
 | [`ios-signing-check.yml`](.github/workflows/ios-signing-check.yml) | iOS signing identities stay out of git: team and profile come from xcconfig files, never from a target's build settings, and `Signing.local.xcconfig` is never tracked; reads `project.pbxproj` and the Xcode 27 `project.xcproj` (`check` job). See "iOS signing check" |
 | [`gate.yml`](.github/workflows/gate.yml) | Final `ci / gate` check: fails if any job it is given failed, was cancelled or was skipped (`gate` job) |
@@ -91,6 +91,12 @@ jobs:
 ```
 
 The title is checked on every PR, bots included: a Conventional Commit with a lowercase description, no final period, at most 72 characters. Human and agent PRs also need the org template's `## Summary`, `## Test plan` and `## Checklist` (five items, ticked or not) with text. For bot authors (user type Bot) only the body is skipped; the branch name never skips anything. The `test-*` inputs exist only for this repo's tests.
+
+The same job also checks who made the pull request (step `identity`, every PR, bots included):
+
+1. It fails when the PR author, or the author or committer of any commit in the PR, is the shared admin account. The account is given by the organization variable `PX_ADMIN_LOGIN_SHA256`: the sha256 of its login in lowercase (`printf '%s' '<login>' | tr '[:upper:]' '[:lower:]' | shasum -a 256`), several separated by commas or spaces. Never put the login itself in a variable: variables are not masked, and a public repository's logs are public. The variable must be visible to public repositories too. While it is empty, this rule is skipped with a notice and the output `identity` is `unconfigured`.
+2. It fails on a merge commit made in the GitHub web UI ("Update branch", "Resolve conflicts": two parents, committer `web-flow`), with or without the variable. A merge the branch owner makes locally, signed, passes, and so does a one-parent web commit such as an accepted suggestion.
+3. It reads the commits from the compare API, which needs only `contents: read`, so callers keep the permissions above. Logins come from GitHub's mapping of each commit's email; a commit whose email maps to no account is not attributed to anyone.
 
 ## CI gate
 

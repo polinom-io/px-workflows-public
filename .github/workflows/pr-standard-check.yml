@@ -19,7 +19,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 jobs:
-  # schemas/pr-standard.json and the RULES block in pr-standard.yml must match.
+  # schemas/pr-standard.json and the RULES block in pr-standard.yml must match;
+  # also runs the identity step's tests (test/pr-standard/identity.sh).
   rules-parity:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -29,7 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Compare inline rules with the published file
+      - name: Compare inline rules with the published file and test the identity step
         run: bash test/pr-standard/run.sh
 
   pr-standard:
