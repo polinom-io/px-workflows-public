@@ -13,15 +13,20 @@
 # Cost controls:
 #   - Pull requests run macOS only with the `macos` label (input `macos-label`),
 #     set when a change needs the build and tests before merge; without it the
-#     `ci` check passes after the ubuntu gate. Push to main always runs macOS,
-#     with unit and UI tests, so every merged change is tested there. Add
-#     `labeled` to the caller's pull_request types so adding the label starts a
-#     run. `macos-label: ""` restores macOS on every relevant pull request.
+#     `ci` check passes after the ubuntu gate. Push to main runs macOS with
+#     unit and UI tests for every relevant change (see `paths`), so it is
+#     tested there. Add `labeled` to the caller's pull_request types so adding
+#     the label starts a run. `macos-label: ""` restores macOS on every relevant
+#     pull request.
 #   - Draft PRs skip everything (skipped counts as passing); add
 #     `ready_for_review` to the caller's pull_request types.
-#   - `paths`: on pull requests, macOS runs only when a changed file matches one
-#     of these patterns; the `ci` check still reports. Never use `on: paths` on a
-#     required workflow.
+#   - `paths`: on pull requests and pushes, macOS runs only when a changed file
+#     matches one of these patterns; the `ci` check still reports. List every
+#     file the build reads (packages, xcconfig, the caller workflow). A push that
+#     is not exactly one commit on top of the previous tip runs macOS anyway, and
+#     so does a manual run (workflow_dispatch). A skipped push reports success
+#     even if an earlier run on main failed: fix or re-run that one. Never use
+#     `on: paths` on a required workflow.
 #   - Superseded PR runs: cancelled by the caller's concurrency group (below).
 #   - Labeled pull requests: build + unit tests; `ui-tests: true` adds UI tests.
 #     Push to main: build + unit + UI tests (with `macos-label: ""`, UI tests
@@ -87,8 +92,8 @@ on:
         description: >-
           Pull request label that turns on the macOS build and tests ("" = every
           relevant pull request runs macOS). Without it a pull request runs only
-          the ubuntu gate; push to main then runs unit and UI tests. Add `labeled`
-          to the caller's pull_request types
+          the ubuntu gate; push to main then runs unit and UI tests when `paths`
+          match. Add `labeled` to the caller's pull_request types
         type: string
         default: macos
       ui-tests:
@@ -110,8 +115,8 @@ on:
       paths:
         description: >-
           Newline-separated shell patterns, relative to the repo root (`*` also
-          matches `/`). On pull requests macOS runs only when a changed file
-          matches one. Empty = always run
+          matches `/`). On pull requests and pushes macOS runs only when a
+          changed file matches one. Empty = always run
         type: string
         default: ""
       lint:
@@ -171,8 +176,9 @@ jobs:
         if: ${{ !inputs.test-mode }}
         with:
           persist-credentials: false
-          # A pull_request checkout is the merge commit; its first parent is the base tip.
-          fetch-depth: ${{ (github.event_name == 'pull_request' && inputs.paths != '') && 2 || 1 }}
+          # The first parent is the base tip in a pull_request checkout (a merge
+          # commit) and the previous tip in a push of one commit (a squash merge).
+          fetch-depth: ${{ (contains(fromJSON('["pull_request", "push"]'), github.event_name) && inputs.paths != '') && 2 || 1 }}
 
       - name: Decide macOS work
         id: decide
@@ -181,6 +187,7 @@ jobs:
           TEST_MODE: ${{ inputs.test-mode }}
           TEST_CHANGED: ${{ inputs.test-changed-files }}
           EVENT: ${{ inputs.test-mode && inputs.test-event || github.event_name }}
+          BEFORE: ${{ github.event.before }}
           UNIT_TARGET: ${{ inputs.unit-test-target }}
           UI_TARGET: ${{ inputs.ui-test-target }}
           UI_ON_PR: ${{ inputs.ui-tests }}
@@ -192,7 +199,10 @@ jobs:
           if [ "$EVENT" = schedule ]; then
             echo "Scheduled run: no macOS work by design."
             relevant=false
-          elif [ "$EVENT" = pull_request ] && [ -n "$PATTERNS" ]; then
+          elif [ "$EVENT" = push ] && [ -n "$PATTERNS" ] && [ "$TEST_MODE" != true ] \
+            && [ "$(git rev-parse --verify --quiet 'HEAD^1')" != "$BEFORE" ]; then
+            echo "The push is not one commit on top of the previous tip: \`paths\` not applied, macOS runs."
+          elif [[ $EVENT == pull_request || $EVENT == push ]] && [ -n "$PATTERNS" ]; then
             if [ "$TEST_MODE" = true ]; then changed=$TEST_CHANGED
             else changed=$(git diff --name-only HEAD^1 HEAD); fi
             relevant=false

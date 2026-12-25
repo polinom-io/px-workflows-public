@@ -1,6 +1,7 @@
 # Tests ci-swift.yml's decisions in test-mode (paths, drafts, the macos label,
 # events), which runs only the ubuntu gate and
 # ci jobs and never starts a macOS runner; the assert job checks each decision.
+# test/ci-swift/run.sh tests how the changed files are read from git history.
 # Building is exercised by the repos that call ci-swift.
 name: ci-swift-check
 
@@ -9,11 +10,13 @@ on:
     paths:
       - .github/workflows/ci-swift.yml
       - .github/workflows/ci-swift-check.yml
+      - test/ci-swift/**
   push:
     branches: [main]
     paths:
       - .github/workflows/ci-swift.yml
       - .github/workflows/ci-swift-check.yml
+      - test/ci-swift/**
 
 permissions:
   contents: read
@@ -27,6 +30,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 jobs:
+  script:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run git history cases
+        run: bash test/ci-swift/run.sh
+
   t-draft:
     permissions:
       contents: read
@@ -98,6 +113,20 @@ jobs:
       paths: App/*
       test-mode: true
       test-event: push
+      test-changed-files: App/main.swift
+
+  t-push-main-docs-only:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-swift.yml
+    with:
+      project: App.xcodeproj
+      scheme: App
+      unit-test-target: AppTests
+      ui-test-target: AppUITests
+      paths: App/*
+      test-mode: true
+      test-event: push
       test-changed-files: README.md
 
   t-pr-no-label:
@@ -150,7 +179,7 @@ jobs:
       test-event: schedule
 
   assert:
-    needs: [t-draft, t-pr-docs-only, t-pr-code, t-pr-ui-opt-in, t-push-main, t-pr-no-label, t-pr-label-off, t-push-main-label-off, t-schedule]
+    needs: [script, t-draft, t-pr-docs-only, t-pr-code, t-pr-ui-opt-in, t-push-main, t-push-main-docs-only, t-pr-no-label, t-pr-label-off, t-push-main-label-off, t-schedule]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -163,12 +192,14 @@ jobs:
             ${{ needs.t-pr-code.result }} ${{ needs.t-pr-ui-opt-in.result }}
             ${{ needs.t-push-main.result }} ${{ needs.t-schedule.result }}
             ${{ needs.t-pr-no-label.result }} ${{ needs.t-pr-label-off.result }}
-            ${{ needs.t-push-main-label-off.result }}
+            ${{ needs.t-push-main-label-off.result }} ${{ needs.t-push-main-docs-only.result }}
+            ${{ needs.script.result }}
           DRAFT: ${{ needs.t-draft.outputs.relevant }}
           DOCS: ${{ needs.t-pr-docs-only.outputs.relevant }}/${{ needs.t-pr-docs-only.outputs.run-unit }}/${{ needs.t-pr-docs-only.outputs.run-ui }}
           CODE: ${{ needs.t-pr-code.outputs.relevant }}/${{ needs.t-pr-code.outputs.run-unit }}/${{ needs.t-pr-code.outputs.run-ui }}
           UIOPT: ${{ needs.t-pr-ui-opt-in.outputs.relevant }}/${{ needs.t-pr-ui-opt-in.outputs.run-unit }}/${{ needs.t-pr-ui-opt-in.outputs.run-ui }}
           PUSH: ${{ needs.t-push-main.outputs.relevant }}/${{ needs.t-push-main.outputs.run-unit }}/${{ needs.t-push-main.outputs.run-ui }}
+          PUSHDOCS: ${{ needs.t-push-main-docs-only.outputs.relevant }}/${{ needs.t-push-main-docs-only.outputs.run-unit }}/${{ needs.t-push-main-docs-only.outputs.run-ui }}
           NOLABEL: ${{ needs.t-pr-no-label.outputs.relevant }}/${{ needs.t-pr-no-label.outputs.run-unit }}/${{ needs.t-pr-no-label.outputs.run-ui }}
           LABELOFF: ${{ needs.t-pr-label-off.outputs.relevant }}/${{ needs.t-pr-label-off.outputs.run-unit }}/${{ needs.t-pr-label-off.outputs.run-ui }}
           PUSHOFF: ${{ needs.t-push-main-label-off.outputs.relevant }}/${{ needs.t-push-main-label-off.outputs.run-unit }}/${{ needs.t-push-main-label-off.outputs.run-ui }}
@@ -176,12 +207,13 @@ jobs:
         run: |
           fail=0
           check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
-          check "all test calls succeed (ci job passes)" "$JOBS" "success success success success success success success success success"
+          check "script and all test calls succeed (ci job passes)" "$JOBS" "success success success success success success success success success success success"
           check "draft: gate skipped" "$DRAFT" ""
           check "PR docs-only: no macOS (relevant/unit/ui)" "$DOCS" "false/false/false"
           check "PR code change, macos label: build + unit" "$CODE" "true/true/false"
           check "PR with ui-tests, macos label: build + unit + UI" "$UIOPT" "true/true/true"
-          check "push to main: build + unit + UI, paths ignored" "$PUSH" "true/true/true"
+          check "push to main, code change: build + unit + UI" "$PUSH" "true/true/true"
+          check "push to main, docs-only: no macOS" "$PUSHDOCS" "false/false/false"
           check "PR without the macos label: no macOS" "$NOLABEL" "false/false/false"
           check "PR with macos-label off: build + unit" "$LABELOFF" "true/true/false"
           check "push to main, macos-label off: build + UI only" "$PUSHOFF" "true/false/true"
