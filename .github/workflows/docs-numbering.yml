@@ -3,7 +3,8 @@
 #
 # A file passes when:
 #   1. every `## N. Title` heading has a number greater than the one before it
-#      (gaps are allowed: a removed section is never renumbered);
+#      (gaps are allowed: a removed section is never renumbered); the first one
+#      may be 0, for a section about the document itself;
 #   2. every item label `N.k`, `N.k.j` starts with the number of the section it
 #      sits in, has at most three parts, and is greater than the previous label
 #      (unique, in document order);
@@ -97,7 +98,7 @@ jobs:
 
           def check(path):
               problems = []
-              section = 0
+              section = None  # no section yet; 0 is a valid first section
               previous = ()
               in_fence = False
               with open(path, encoding="utf-8") as fh:
@@ -111,13 +112,13 @@ jobs:
                   heading = HEADING.match(line)
                   if heading:
                       value = int(heading.group(1))
-                      if value <= section:
+                      if section is not None and value <= section:
                           problems.append(f"{path}:{number}: section {value} is not greater than the section before it ({section})")
                       section = value
                       previous = ()
                       continue
                   if BULLET.match(line):
-                      problems.append(f"{path}:{number}: bullet list; number the item as {section or 'N'}.k instead")
+                      problems.append(f"{path}:{number}: bullet list; number the item as {'N' if section is None else section}.k instead")
                       continue
                   label = LABEL.match(line)
                   if not label:
@@ -126,7 +127,9 @@ jobs:
                   text = label.group(1)
                   if len(parts) > 3:
                       problems.append(f"{path}:{number}: {text} has more than three parts (x.y.z is the maximum)")
-                  if parts[0] != section:
+                  if section is None:
+                      problems.append(f"{path}:{number}: {text} is before the first section")
+                  elif parts[0] != section:
                       problems.append(f"{path}:{number}: {text} is not in section {section}")
                   elif previous and parts <= previous:
                       problems.append(f"{path}:{number}: {text} is not greater than the previous label ({'.'.join(map(str, previous))})")
