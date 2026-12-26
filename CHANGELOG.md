@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/polinom-io/px-workflows-public/compare/v0.25.0...v0.26.0) (2026-12-26)
+
+
+### Features
+
+* **pr-standard:** detect claude.ai session links in public repos ([#117](https://github.com/polinom-io/px-workflows-public/issues/117)) ([359742b](https://github.com/polinom-io/px-workflows-public/commit/359742bc54905ed2485e8c8b314cd3223bcca155))
+
 ## [0.25.0](https://github.com/polinom-io/px-workflows-public/compare/v0.24.0...v0.25.0) (2026-12-26)
 
 
