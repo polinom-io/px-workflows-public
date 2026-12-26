@@ -15,7 +15,10 @@ same command); relative paths resolve against the session's cwd.
 
 It also checks the provenance lines of context/engineering/ai-agents.md 10.1, which CI
 can't: it doesn't know which harness wrote the PR. Claude Code sends the session id
-with every event, so `Agent-Session: none` is refused there.
+with every event, so `Agent-Session: none` is refused there, and a new PR must carry that id.
+
+It refuses a claude.ai session link in a PR, issue, comment or commit message unless the repo is
+private (ai-agents.md 10.2 and 10.7). gh is asked for the visibility only when a link is found.
 
 A guardrail, not a security boundary: CI stays the real check.
 Exit 2 blocks the tool call and shows stderr to the agent; exit 0 allows it.
@@ -23,6 +26,7 @@ Exit 2 blocks the tool call and shows stderr to the agent; exit 0 allows it.
 import json
 import os
 import re
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True  # synced repos run this script: leave no __pycache__ in them
@@ -85,7 +89,7 @@ MODEL_IDS = {
 }
 
 
-def provenance_problems(body, session_id):
+def provenance_problems(body, session_id, create=False):
     """ai-agents.md 10.1: Agent, Agent-Session and Autonomy lines, the last of each counting."""
     found = {}
     for line in body.split("\n"):
@@ -105,7 +109,57 @@ def provenance_problems(body, session_id):
     if harness == "claude-code" and found["Agent-Session"].lower() == "none" and session_id:
         problems.append(f"Agent-Session is none, but this Claude Code session's id is {session_id}: "
                         f"write 'Agent-Session: {session_id}' (ai-agents.md 10.1; id only in public repos, 10.2)")
+    elif harness == "claude-code" and session_id and not SESSION_LINK.search(found["Agent-Session"]):
+        # An edit may keep the id of the session that opened the PR; a claude.ai id is never it.
+        value = found["Agent-Session"]
+        if value != session_id and (create or value.startswith("session_")):
+            problems.append(f"Agent-Session is {value}, not this session's id: "
+                            f"write 'Agent-Session: {session_id}' (ai-agents.md 10.1)")
     return problems
+
+
+SESSION_LINK = re.compile(r"claude\.ai/code/session_")
+LINK_MESSAGE = ("claude.ai session link in a repo that is public, or whose visibility gh can't read: remove it, "
+                "also as a Claude-Session trailer, and write the bare session id in Agent-Session "
+                "(ai-agents.md 10.2 and 10.7)")
+GH_WRITES = {"create", "new", "edit", "comment", "review", "merge", "close"}
+FILE_FLAGS = ("-F", "--file", "--body-file", "--field", "--input")
+
+
+def is_private(repo, cwd):
+    """Whether gh says the repo (owner/name, or the one at cwd) is private; False when it can't tell."""
+    command = ["gh", "repo", "view", *([repo] if repo else []), "--json", "visibility", "--jq", ".visibility"]
+    try:
+        out = subprocess.run(command, cwd=cwd or None, capture_output=True, text=True, timeout=10, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.strip() in ("PRIVATE", "INTERNAL")
+
+
+def link_problems(words, command, shell):
+    """A session link in the text one git commit or gh write sends. words: one simple command of
+    the Bash call; command: the whole call, which holds heredoc bodies that words leave out."""
+    directory, repo = shell["dir"], None
+    if words[:1] == ["git"] and "commit" in words:
+        for i, word in enumerate(words[:words.index("commit")]):
+            if word == "-C":
+                directory = resolve_path(words[i + 1], {**shell, "cwd": directory})[0] or directory
+    elif words[:2] in (["gh", "pr"], ["gh", "issue"]) and words[2:3] and words[2] in GH_WRITES:
+        for i, word in enumerate(words):
+            if word in ("-R", "--repo") or word.startswith("--repo="):
+                repo = flag_value(words, i)[0]
+    elif words[:2] == ["gh", "api"] and any(w in ("-f", "-F", "--field", "--raw-field", "--input") for w in words):
+        repo = next((m[1] for w in words if (m := re.match(r"/?repos/([^/]+/[^/]+)", w))), None)
+    else:
+        return []
+    texts = [command]
+    for i, word in enumerate(words):
+        if word in FILE_FLAGS or word.startswith(("--file=", "--body-file=")):
+            path = (flag_value(words, i)[0] or "").removeprefix("body=@")
+            texts.append(read_file(path, {**shell, "cwd": directory})[0] or "")
+    if any(SESSION_LINK.search(text) for text in texts) and not is_private(repo, directory):
+        return [LINK_MESSAGE]
+    return []
 
 
 def repo_context_version(cwd):
@@ -316,7 +370,7 @@ def finish(problems, title, body_file, inline, create, shell):
         problems.append("Inline body can't be checked; write it to a file and pass --body-file <file> (gh api: -F body=@<file>)")
     elif body_file is not None:
         body, err = read_file(body_file, shell)
-        problems += [err] if err else (body_problems(body) + provenance_problems(body, shell.get("session_id"))
+        problems += [err] if err else (body_problems(body) + provenance_problems(body, shell.get("session_id"), create)
                                        + context_problems(body, shell.get("cwd"), shell.get("session_id")))
     elif create:
         problems.append("No body given; write it to a file and pass --body-file <file>")
@@ -333,17 +387,20 @@ def main():
         return 0
     if event.get("hook_event_name") == "SessionStart":
         return session_start(event)
-    if not re.search(r"\bgh\s+(pr\s+(create|edit)|api\b.*pulls)", command):
+    checks_pr = re.search(r"\bgh\s+(pr\s+(create|edit)|api\b.*pulls)", command)
+    if not checks_pr and not re.search(r"\bgit\b.*\bcommit\b|\bgh\s+(pr|issue|api)\b", command, re.S):
         return 0
     try:
         segs = split_commands(command)
     except ValueError:
         segs = None
-    if segs is None:
+    if segs is None and not checks_pr:
+        problems = [LINK_MESSAGE] if SESSION_LINK.search(command) and not is_private(None, cwd) else []
+    elif segs is None:
         problems = ["Command can't be parsed (heredoc or $(...) body?); write the body to a file and pass --body-file <file>"]
     else:
         problems, checked = [], False
-        shell = {"vars": {}, "cwd": cwd, "session_id": session_id}
+        shell = {"vars": {}, "cwd": cwd, "session_id": session_id, "dir": cwd}
         for s in segs:
             # Leading NAME=value words: a bare assignment (B=...; gh ...) or a per-command prefix.
             while s and ASSIGNMENT.match(s[0]):
@@ -351,6 +408,9 @@ def main():
                 resolved, err = resolve_path(val, {"vars": shell["vars"], "cwd": ""})
                 shell["vars"][name] = resolved if resolved is not None else val
                 s = s[1:]
+            if s[:1] == ["cd"] and len(s) > 1:
+                shell["dir"] = resolve_path(s[1], {**shell, "cwd": shell["dir"]})[0] or shell["dir"]
+            problems += link_problems(s, command, shell)
             if s[:3] in (["gh", "pr", "create"], ["gh", "pr", "edit"]):
                 problems += check_pr_cli(s[3:], s[2] == "create", shell)
                 checked = True
@@ -364,7 +424,7 @@ def main():
     if not problems:
         return 0
     print("Blocked by the PR standard (same rules as pr-standard / check):", file=sys.stderr)
-    for p in problems:
+    for p in dict.fromkeys(problems):
         print(f"  - {p}", file=sys.stderr)
     print(f"Org template: {TEMPLATE}", file=sys.stderr)
     return 2
