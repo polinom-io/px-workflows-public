@@ -20,7 +20,9 @@
 # schemas/pr-standard.json (released with this repo, so local pre-PR checks can
 # pin the same rules); a parity job in pr-standard-check.yml keeps them equal.
 #
-# Title and body reach the script only through env vars.
+# The title reaches the script through an env var. The body is read from the event
+# file (GITHUB_EVENT_PATH), never through an expression: the runner prints each
+# step's env in the log, which is public here, so a link would stay there.
 #
 # Identity (step `identity`, every PR, bots included; not in test-mode):
 #   - fails when the PR author, or the author or committer of any commit in the
@@ -34,6 +36,11 @@
 #   - reads the commits from the compare API (base...head), which needs only
 #     contents: read; logins come from GitHub's mapping of the commit emails, so
 #     a commit whose email maps to no account is not attributed to anyone.
+#
+# Session links (step `session-links`, public repos only; not in test-mode): a
+# claude.ai session link in the PR body fails (bot author: warning), and one in a
+# commit message only warns, since removing it needs a new branch. A bare session
+# id passes. The link is never printed: these logs are public.
 #
 # Caller example (pin by full commit SHA). Include `edited` so fixing the title or
 # body re-runs it; the check is named `<caller job> / check`:
@@ -99,6 +106,12 @@ on:
       identity-problems:
         description: Identity problems found, separated by "; "
         value: ${{ jobs.check.outputs.identity-problems }}
+      session-links:
+        description: >-
+          pass (also in a private repo, where links are allowed), warn (link in a
+          commit or a bot's PR body, or commits not readable), fail (link in the PR
+          body), or empty in test-mode
+        value: ${{ jobs.check.outputs.session-links }}
 
 permissions:
   contents: read
@@ -116,6 +129,7 @@ jobs:
       problems: ${{ steps.check.outputs.problems }}
       identity: ${{ steps.identity.outputs.identity }}
       identity-problems: ${{ steps.identity.outputs.identity-problems }}
+      session-links: ${{ steps.session-links.outputs.session-links }}
     steps:
       - name: Check title and body against the PR structure
         id: check
@@ -123,7 +137,6 @@ jobs:
           TEST_MODE: ${{ inputs.test-mode }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_TITLE: ${{ github.event.pull_request.title }}
-          EVENT_BODY: ${{ github.event.pull_request.body }}
           EVENT_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           TEST_TITLE: ${{ inputs.test-title }}
           TEST_BODY: ${{ inputs.test-body }}
@@ -209,7 +222,13 @@ jobs:
               sys.exit(1)
           src = "TEST_" if test else "EVENT_"
           title = env.get(src + "TITLE", "")
-          body = (env.get(src + "BODY", "") or "").replace("\r\n", "\n")
+          if test:
+              body = env.get("TEST_BODY", "")
+          else:
+              # Not an env var: the runner prints those in the log.
+              with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+                  body = json.load(f)["pull_request"].get("body") or ""
+          body = body.replace("\r\n", "\n")
           is_bot = env.get(src + "AUTHOR_TYPE", "") == "Bot"
           msg = RULES["messages"]
           problems = []
@@ -349,3 +368,79 @@ jobs:
           for p in problems:
               print(f"::error::{p}")
           sys.exit(1 if problems else 0)
+
+      # Runs even when an earlier check failed, so one run reports everything.
+      - name: Check for claude.ai session links
+        id: session-links
+        if: ${{ !cancelled() && !inputs.test-mode }}
+        env:
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+          API_URL: ${{ github.api_url }}
+          GH_TOKEN: ${{ github.token }}
+        shell: python3 {0}
+        run: |
+          import json, os, re, sys, urllib.request
+
+          env = os.environ
+          LINK = re.compile(r"claude\.ai/code/session_", re.I)
+          FIX = "write the bare session id instead"
+          errors, warnings = [], []
+
+          # Same function as in the identity step.
+          def load_commits():
+              # COMMITS_FILE is only set by test/pr-standard/session-links.sh.
+              if env.get("COMMITS_FILE"):
+                  with open(env["COMMITS_FILE"]) as f:
+                      data = json.load(f)
+                  return data if isinstance(data, list) else None
+              commits, page = [], 1
+              while page <= 10:
+                  req = urllib.request.Request(
+                      f"{env['API_URL']}/repos/{env['REPO']}/compare/{env['BASE_SHA']}...{env['HEAD_SHA']}?per_page=100&page={page}",
+                      headers={"Authorization": f"Bearer {env['GH_TOKEN']}", "Accept": "application/vnd.github+json",
+                               "X-GitHub-Api-Version": "2022-11-28"})
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as resp:
+                          data = json.load(resp)
+                  except Exception as e:
+                      print(f"compare API: {e}")
+                      return None
+                  batch = data.get("commits") or []
+                  commits += batch
+                  if not batch or len(commits) >= data.get("total_commits", 0):
+                      return commits
+                  page += 1
+              return None  # more than 1000 commits: not fully checked
+
+          # Anything but a clear "true" counts as public.
+          if env.get("REPO_PRIVATE") != "true":
+              # Not an env var: the runner prints those in the log.
+              with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+                  body = json.load(f)["pull_request"].get("body") or ""
+              if LINK.search(body):
+                  found = warnings if env.get("AUTHOR_TYPE") == "Bot" else errors
+                  found.append(f"The PR body has a claude.ai session link, and this repo is public: {FIX}")
+              commits = load_commits()
+              if commits is None:
+                  warnings.append("Could not read the pull request's commits to look for claude.ai session links")
+              for c in commits or []:
+                  if LINK.search((c.get("commit") or {}).get("message") or ""):
+                      warnings.append(f"Commit {(c.get('sha') or '')[:7]} has a claude.ai session link, and this repo is public: "
+                                      f"leave it out of the squash message; in new commits, {FIX}")
+
+          result = "fail" if errors else ("warn" if warnings else "pass")
+          with open(env["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"session-links={result}\n")
+          with open(env["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"### Session links: {result}\n")
+              for p in errors + warnings:
+                  summary.write(f"- {p}\n")
+          for p in errors:
+              print(f"::error::{p}")
+          for p in warnings:
+              print(f"::warning::{p}")
+          sys.exit(1 if errors else 0)
