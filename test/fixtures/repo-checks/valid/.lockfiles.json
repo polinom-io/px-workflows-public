@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "units": [
+    { "root": ".", "manager": "pnpm", "status": "exempt", "reason": "Synthetic fixture with no dependencies", "until": "2099-12-31" }
+  ]
+}

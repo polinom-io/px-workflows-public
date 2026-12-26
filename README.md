@@ -1,6 +1,22 @@
 # px-workflows-public
 
-Polinom.io reusable GitHub Actions workflows. Releases are tagged `vX.Y.Z` (see [CHANGELOG.md](CHANGELOG.md)). On 0.x, breaking changes bump the minor version; 1.0.0 is cut deliberately with a `Release-As: 1.0.0` commit. Call them pinned by the full commit SHA of a release tag, with the version as a comment so Dependabot can update it:
+Polinom.io reusable GitHub Actions workflows.
+
+**Contents**
+
+1. [Runners](#runners)
+2. [Security scans](#security-scans)
+3. [PR standard check](#pr-standard-check)
+4. [CI gate](#ci-gate)
+5. [Skip repeat runs on main](#skip-repeat-runs-on-main)
+6. [Skip checks on release pull requests](#skip-checks-on-release-pull-requests)
+7. [Short checks in one job](#short-checks-in-one-job)
+8. [iOS signing check](#ios-signing-check)
+9. [Lockfile coverage](#lockfile-coverage)
+10. [Schemas](#schemas)
+11. [Mermaid check](#mermaid-check)
+
+Releases are tagged `vX.Y.Z` (see [CHANGELOG.md](CHANGELOG.md)). On 0.x, breaking changes bump the minor version; 1.0.0 is cut deliberately with a `Release-As: 1.0.0` commit. Call them pinned by the full commit SHA of a release tag, with the version as a comment so Dependabot can update it:
 
 ```yaml
 jobs:
@@ -28,6 +44,7 @@ jobs:
 | [`agent-trigger-gate.yml`](.github/workflows/agent-trigger-gate.yml) | Trust gate for workflows that run an AI agent: output `trusted` is true only for OWNER, MEMBER or COLLABORATOR authors with write access, or allowed bots; untrusted authors are skipped, never a failure (`gate` job). Caller example in the file header |
 | [`tree-tested.yml`](.github/workflows/tree-tested.yml) | On a push to main, output `tested=true` when the pushed tree already passed in the merged pull request, so the caller skips its quality jobs and the gate accepts it (`tree` job, `tree-tested-job` in gate.yml). See "Skip repeat runs on main" |
 | [`lockfiles-check.yml`](.github/workflows/lockfiles-check.yml) | Every dependency manifest is covered by a committed lockfile, listed in `.lockfiles.json` and updated by Dependabot (`check` job) |
+| [`repo-checks.yml`](.github/workflows/repo-checks.yml) | gitignore-check, docs-numbering and lockfiles-check as steps of one job, each turned on by its input (`check` job). See "Short checks in one job" |
 | [`mermaid-check.yml`](.github/workflows/mermaid-check.yml) | Every Mermaid diagram in the given Markdown files renders (`check` job); `files` takes glob patterns. See "Mermaid check" |
 
 Inputs, required permissions and caller examples are in each file's header.
@@ -39,7 +56,7 @@ Jobs that run a caller's scripts, or this repo's scripts and tests, use a pinned
 | Image | Used by | Shell tools |
 |---|---|---|
 | `ubuntu-slim` | Tool-only jobs: security, pr-standard, gitignore, ios-signing, gate, tree-tested, release-please | bash 5.2 today (Ubuntu 24.04); not pinned, so these jobs run no caller scripts |
-| `ubuntu-24.04` | lockfiles, docs-numbering, agent gate, ci-swift's decision job, mermaid (it needs the image's Chrome), and every script test in this repo | bash 5.2 (the shell floor; `ubuntu-slim` runs on the same base) |
+| `ubuntu-24.04` | lockfiles, docs-numbering, repo-checks, agent gate, ci-swift's decision job, mermaid (it needs the image's Chrome), and every script test in this repo | bash 5.2 (the shell floor; `ubuntu-slim` runs on the same base) |
 | `ubuntu-26.04` | ci-node, ci-flutter, publish-node, publish-node-dry-run, ci-swift lint | bash 5.3 |
 | `macos-26` | ci-swift build and test | |
 
@@ -180,12 +197,35 @@ jobs:
 
 ## Skip checks on release pull requests
 
-A release-please pull request changes only the changelog, the manifest and version files on a tree the default branch already tested, and release-please updates it after every merge, which reruns every check. ci-node, ci-flutter, docs-numbering, gitignore-check, ios-signing-check, lockfiles-check, pr-standard and security skip their job on it, and `gate.yml` accepts those skips, so callers get this by bumping the pinned version.
+A release-please pull request changes only the changelog, the manifest and version files on a tree the default branch already tested, and release-please updates it after every merge, which reruns every check. ci-node, ci-flutter, docs-numbering, gitignore-check, ios-signing-check, lockfiles-check, mermaid-check, pr-standard, repo-checks and security skip their job on it, and `gate.yml` accepts those skips, so callers get this by bumping the pinned version.
 
 1. The skip needs all three: the head branch starts with `release-please--`, the pull request was opened by a GitHub App (`user.type == 'Bot'`) and the event was sent by a GitHub App. A human push or edit on the release branch runs every check; a branch name alone never skips anything.
 2. A skipped job passes a required check, so the release PR stays mergeable; the calling job (for example `security / scan`) reports `skipped` or `success`, and `ci / gate` passes.
 3. security still runs on push to the default branch and on the weekly schedule, so the merged release tree is scanned. On that push, `tree-tested` finds skipped jobs in the release PR run and returns `tested=false`, so the default branch runs every check before release-please tags.
 4. Opt out per call with `skip-release-pr: false` (and the same input on `gate.yml` to drop its exception), for example where a release PR changes more than version files.
+
+## Short checks in one job
+
+GitHub bills private-repo minutes per job, rounded up. `repo-checks.yml` runs gitignore-check, docs-numbering and lockfiles-check as steps of one job, so a private caller of the three pays one minute per run instead of three. Public repos run free and gain only fewer jobs in the queue.
+
+```yaml
+jobs:
+  checks:
+    permissions:
+      contents: read
+    uses: polinom-io/px-workflows-public/.github/workflows/repo-checks.yml@<sha> # vX.Y.Z
+    with:
+      gitignore: true
+      lockfiles: true
+      numbering-files: |
+        docs/**/*.md
+```
+
+1. Every enabled check runs even when an earlier one fails, and the job's log and summary show each result. A call with no check on fails.
+2. To migrate, replace the jobs that call the three workflows with this one, and in the same pull request replace their ids with `checks` in the `needs` of the `ci` job. A repo that requires only `ci / gate` changes nothing else.
+3. A repo whose ruleset requires a single check by name (for example `gitignore / check`) must first require `ci / gate` or `checks / check` instead: a required check that no longer runs blocks every pull request.
+4. The job runs on `ubuntu-24.04`, because lockfiles-check needs its tools. A caller of gitignore-check alone keeps that workflow, which runs on the cheaper `ubuntu-slim`.
+5. `pr-standard.yml` stays apart: it also runs when the title or body is edited, which must not rerun these checks.
 
 ## iOS signing check
 

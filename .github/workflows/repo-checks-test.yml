@@ -1,0 +1,134 @@
+# Tests repo-checks.yml: test/repo-checks/run.sh compares its scripts with the
+# ones of the three single workflows (their own tests cover the rules) and tests
+# the report step; the calls below run on fixtures with enforce: false, which
+# reports without failing, and the assert job checks that every enabled check
+# ran even after another one failed.
+name: repo-checks-test
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/repo-checks.yml
+      - .github/workflows/repo-checks-test.yml
+      - .github/workflows/gitignore-check.yml
+      - .github/workflows/docs-numbering.yml
+      - .github/workflows/lockfiles-check.yml
+      - test/repo-checks/**
+      - test/fixtures/repo-checks/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/repo-checks.yml
+      - .github/workflows/repo-checks-test.yml
+      - .github/workflows/gitignore-check.yml
+      - .github/workflows/docs-numbering.yml
+      - .github/workflows/lockfiles-check.yml
+      - test/repo-checks/**
+      - test/fixtures/repo-checks/**
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new commit on the same pull request (synchronize) cancels this run; other
+  # pull_request events for the same head queue, so no required check is left
+  # cancelled on the current head. Other events get a group of their own
+  # (run_id), so runs on main are never cancelled or queued.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
+jobs:
+  script:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Same scripts as the single workflows, and report cases
+        run: bash test/repo-checks/run.sh
+
+  t-valid:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/repo-checks.yml
+    with:
+      skip-release-pr: false   # tests run on release PRs too
+      working-directory: test/fixtures/repo-checks/valid
+      enforce: false
+      gitignore: true
+      numbering-files: "*.md"
+      lockfiles: true
+
+  t-all-fail:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/repo-checks.yml
+    with:
+      skip-release-pr: false   # tests run on release PRs too
+      working-directory: test/fixtures/repo-checks/all-fail
+      enforce: false
+      gitignore: true
+      numbering-files: "*.md"
+      lockfiles: true
+
+  t-first-fails:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/repo-checks.yml
+    with:
+      skip-release-pr: false   # tests run on release PRs too
+      working-directory: test/fixtures/repo-checks/valid
+      enforce: false
+      secrets-header: "# --- Not in the file ---"
+      gitignore: true
+      numbering-files: "*.md"
+      lockfiles: true
+
+  t-one-check:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/repo-checks.yml
+    with:
+      skip-release-pr: false   # tests run on release PRs too
+      working-directory: test/fixtures/repo-checks/valid
+      enforce: false
+      numbering-files: "*.md"
+
+  t-none:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/repo-checks.yml
+    with:
+      skip-release-pr: false   # tests run on release PRs too
+      working-directory: test/fixtures/repo-checks/valid
+      enforce: false
+
+  assert:
+    needs: [script, t-valid, t-all-fail, t-first-fails, t-one-check, t-none]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - name: Assert outcomes
+        env:
+          JOBS: ${{ join(needs.*.result, ' ') }}
+          VALID: ${{ needs.t-valid.outputs.result }} ${{ needs.t-valid.outputs.gitignore }} ${{ needs.t-valid.outputs.numbering }} ${{ needs.t-valid.outputs.lockfiles }}
+          ALL_FAIL: ${{ needs.t-all-fail.outputs.result }} ${{ needs.t-all-fail.outputs.gitignore }} ${{ needs.t-all-fail.outputs.numbering }} ${{ needs.t-all-fail.outputs.lockfiles }}
+          FIRST_FAILS: ${{ needs.t-first-fails.outputs.result }} ${{ needs.t-first-fails.outputs.gitignore }} ${{ needs.t-first-fails.outputs.numbering }} ${{ needs.t-first-fails.outputs.lockfiles }}
+          ONE_CHECK: ${{ needs.t-one-check.outputs.result }} ${{ needs.t-one-check.outputs.gitignore }} ${{ needs.t-one-check.outputs.numbering }} ${{ needs.t-one-check.outputs.lockfiles }}
+          NONE: ${{ needs.t-none.outputs.result }} ${{ needs.t-none.outputs.gitignore }} ${{ needs.t-none.outputs.numbering }} ${{ needs.t-none.outputs.lockfiles }}
+        run: |
+          fail=0
+          check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
+          # Order: result gitignore numbering lockfiles
+          check "all jobs succeed" "$JOBS" "success success success success success success"
+          check "valid: the three pass" "$VALID" "pass pass pass pass"
+          check "several failing at once are all reported" "$ALL_FAIL" "fail fail fail fail"
+          check "the others run after the first fails" "$FIRST_FAILS" "fail fail pass pass"
+          check "only the enabled check runs" "$ONE_CHECK" "pass off pass off"
+          check "no check enabled fails" "$NONE" "fail off off off"
+          exit "$fail"

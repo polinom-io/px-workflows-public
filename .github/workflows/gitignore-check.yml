@@ -26,6 +26,9 @@
 #       permissions:
 #         contents: read
 #       uses: polinom-io/px-workflows-public/.github/workflows/gitignore-check.yml@<sha> # vX.Y.Z
+#
+# With two or more of the short checks, call repo-checks.yml instead: one job for
+# all of them. It holds a copy of this script; change both together.
 name: gitignore-check
 
 on:

@@ -13,6 +13,7 @@ on:
       - .github/workflows/ios-signing-check.yml
       - .github/workflows/lockfiles-check.yml
       - .github/workflows/pr-standard.yml
+      - .github/workflows/repo-checks.yml
       - .github/workflows/security.yml
       - .github/workflows/gate.yml
       - .github/workflows/security-check.yml
@@ -28,6 +29,7 @@ on:
       - .github/workflows/ios-signing-check.yml
       - .github/workflows/lockfiles-check.yml
       - .github/workflows/pr-standard.yml
+      - .github/workflows/repo-checks.yml
       - .github/workflows/security.yml
       - .github/workflows/gate.yml
       - .github/workflows/security-check.yml
