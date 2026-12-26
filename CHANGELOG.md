@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/polinom-io/px-workflows-public/compare/v0.24.0...v0.25.0) (2026-12-26)
+
+
+### Features
+
+* **repo-checks:** run the short checks in one job ([#114](https://github.com/polinom-io/px-workflows-public/issues/114)) ([c180c88](https://github.com/polinom-io/px-workflows-public/commit/c180c888495f65049e4071cd7669367c6b2beb80))
+
 ## [0.24.0](https://github.com/polinom-io/px-workflows-public/compare/v0.23.0...v0.24.0) (2026-12-26)
 
 
