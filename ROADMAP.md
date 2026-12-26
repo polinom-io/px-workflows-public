@@ -13,13 +13,13 @@ Planned initiatives and ideas for the shared GitHub Actions workflows of this re
 | `idea` | Written down; nobody has decided to do it | One line of scope |
 | `planned` | The owner decided to do it; no work done yet | The owner's decision and a tracking issue |
 | `active` | Work is under way | A merged PR or progress in the issue |
-| `on-hold` | Work was done and then stopped | The date, what is done and what it waits for |
+| `on-hold` | Work was done and then we chose to stop | The date, what is done and what it waits for |
 | `done` | Finished | The date and a link to the result |
 | `dropped` | Will not be done, or another item covers it | The date and the reason |
 
 0.2.1 The tracking issue mirrors the status: `planned`, `active` and `on-hold` are open issues with the labels `roadmap` and `status: <status>`; `done` is closed as completed; `dropped` is closed as not planned. An `idea` needs no issue. When they differ, this file wins.
 
-0.2.2 Blocked is a mark next to the status, for an item that needs an action from someone: a line `Blocked by: <action>, <who>, <YYYY-MM-DD>.` below the status line and the label `blocked` on the issue, always both.
+0.2.2 Blocked is a mark next to the status, for a `planned` or `active` item we want to go on with but someone must act first; if we chose to stop, it is `on-hold`, not blocked: a line `Blocked by: <action>, <who>, <YYYY-MM-DD>.` below the status line and the label `blocked` on the issue, always both.
 
 0.3 External dependencies: none.
 
