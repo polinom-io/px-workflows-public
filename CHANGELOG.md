@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.1](https://github.com/polinom-io/px-workflows-public/compare/v0.26.0...v0.26.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **release-please:** run release-please-action on node 24 ([#119](https://github.com/polinom-io/px-workflows-public/issues/119)) ([31e5951](https://github.com/polinom-io/px-workflows-public/commit/31e59513d24563e2493c5d5f65786b7d253898a3))
+
 ## [0.26.0](https://github.com/polinom-io/px-workflows-public/compare/v0.25.0...v0.26.0) (2026-12-26)
 
 
