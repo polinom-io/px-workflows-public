@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Tests repo-checks.yml without a runner:
+#   1. each check's script and shell are identical to the ones of its own
+#      workflow, which has the full test suite, and so are the shared defaults;
+#   2. the `report` step (extracted by its id) turns the step outcomes into the
+#      job's result and outputs, for every combination that matters.
+# repo-checks-test.yml covers what needs a runner: every enabled check runs
+# after another one fails.
+set -euo pipefail
+
+repo_root=$(cd "$(dirname "$0")/../.." && pwd)
+workflows="$repo_root/.github/workflows"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+fail=0
+
+# extract FILE STEP_ID KEY: the step's `run` block, or its one-line KEY (empty if absent).
+extract() {
+  python3 -I - "$@" <<'PY'
+import re
+import sys
+
+path, step_id, key = sys.argv[1:]
+text = open(path, encoding="utf-8").read()
+steps = [s for s in re.split(r"(?m)^      - ", text) if re.search(rf"(?m)^        id: {re.escape(step_id)}$", s)]
+if len(steps) != 1:
+    sys.exit(f"{path}: {len(steps)} steps with id {step_id}, expected 1")
+if key != "run":
+    found = re.search(rf"(?m)^        {re.escape(key)}: (.*)$", steps[0])
+    print(found[1] if found else "")
+    sys.exit()
+lines = []
+for line in steps[0].split("        run: |\n", 1)[1].split("\n"):
+    if line.strip() and not line.startswith("          "):
+        break
+    lines.append(line[10:])
+print("\n".join(lines).rstrip())
+PY
+}
+
+same() { # name, expected file, actual file
+  if [ ! -s "$2" ]; then echo "::error::$1: nothing extracted"; fail=1
+  elif diff -u "$2" "$3"; then echo "ok   $1"
+  else echo "::error::$1: differs; copy the change to both workflows"; fail=1; fi
+}
+
+while read -r name file step own_step; do
+  { extract "$workflows/$file" "$step" shell; extract "$workflows/$file" "$step" run; } > "$work/own"
+  { extract "$workflows/repo-checks.yml" "$own_step" shell; extract "$workflows/repo-checks.yml" "$own_step" run; } > "$work/copy"
+  same "$name: same script and shell as $file" "$work/own" "$work/copy"
+done <<'CHECKS'
+gitignore gitignore-check.yml check gitignore
+numbering docs-numbering.yml numbering numbering
+lockfiles lockfiles-check.yml check lockfiles
+CHECKS
+
+for default in 'gitignore-check.yml|default: "# --- Secrets and sensitive data (never commit) ---"' \
+  'gitignore-check.yml|default: gitignore' 'lockfiles-check.yml|default: .lockfiles.json'; do
+  for file in "${default%%|*}" repo-checks.yml; do
+    if grep -qF -- "${default#*|}" "$workflows/$file"; then echo "ok   $file has ${default#*|}"
+    else echo "::error::$file: missing ${default#*|}"; fail=1; fi
+  done
+done
+
+extract "$workflows/repo-checks.yml" report run > "$work/report.sh"
+
+# report NAME EXPECTED_EXIT "result gitignore numbering lockfiles" ENFORCE then
+# enabled:outcome for each check, in that order.
+report() {
+  local name=$1 want_exit=$2 want=$3 enforce=$4 code=0 got
+  : > "$work/out"
+  GITHUB_OUTPUT="$work/out" GITHUB_STEP_SUMMARY="$work/summary" ENFORCE=$enforce \
+    GITIGNORE_ON=${5%%:*} GITIGNORE=${5#*:} NUMBERING_ON=${6%%:*} NUMBERING=${6#*:} \
+    LOCKFILES_ON=${7%%:*} LOCKFILES=${7#*:} \
+    bash --noprofile --norc -e "$work/report.sh" > "$work/log" 2>&1 || code=$?
+  got=$(for key in result gitignore numbering lockfiles; do sed -n "s/^$key=//p" "$work/out"; done | paste -sd' ' -)
+  if [ "$code" = "$want_exit" ] && [ "$got" = "$want" ]; then echo "ok   report: $name"
+  else echo "::error::report: $name: expected exit $want_exit '$want', got exit $code '$got'"; cat "$work/log"; fail=1; fi
+}
+report "all pass"                       0 "pass pass pass pass" true  true:success  true:success  true:success
+report "one fails"                      1 "fail pass fail pass" true  true:success  true:failure  true:success
+report "all fail"                       1 "fail fail fail fail" true  true:failure  true:failure  true:failure
+report "disabled checks are off"        0 "pass off pass off"   true  false:skipped true:success  false:skipped
+report "an enabled check that never ran fails" 1 "fail fail pass pass" true true:skipped true:success true:success
+report "no check enabled fails"         1 "fail off off off"    true  false:skipped false:skipped false:skipped
+report "enforce false only reports"     0 "fail pass fail pass" false true:success  true:failure  true:success
+exit "$fail"

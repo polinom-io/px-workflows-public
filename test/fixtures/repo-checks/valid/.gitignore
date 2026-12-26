@@ -1,0 +1,7 @@
+# --- Node ---
+node_modules/
+
+# --- Secrets and sensitive data (never commit) ---
+.env
+.env.*
+!.env.example

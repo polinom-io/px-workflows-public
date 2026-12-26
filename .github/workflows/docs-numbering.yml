@@ -32,6 +32,9 @@
 #         files: |
 #           context/**/*.md
 #           AGENTS.md
+#
+# With two or more of the short checks, call repo-checks.yml instead: one job for
+# all of them. It holds a copy of this script; change both together.
 name: docs-numbering
 
 on:
