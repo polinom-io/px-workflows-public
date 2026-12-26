@@ -23,8 +23,10 @@ Exit 2 blocks the tool call and shows stderr to the agent; exit 0 allows it.
 import json
 import os
 import re
-import shlex
 import sys
+
+sys.dont_write_bytecode = True  # synced repos run this script: leave no __pycache__ in them
+from shell_commands import ASSIGNMENT, split_commands  # noqa: E402
 
 TEMPLATE = "gh api repos/polinom-io/.github/contents/.github/pull_request_template.md --jq .content | base64 -d"
 PR_STANDARD_REF = "polinom-io/px-workflows-public@v0.18.1 (ca58b7cd6adc7546a4172079829ab75447f75f75)"
@@ -208,7 +210,6 @@ def context_problems(body, cwd, session_id=None):
     return []
 
 
-ASSIGNMENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.S)
 VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 
 
@@ -249,45 +250,6 @@ def read_file(path, shell):
     except OSError as e:
         return None, (f"Cannot read body file {resolved}: {e.strerror}. The hook runs before the "
                       "command, so write the file in an earlier command")
-
-
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
-
-
-def strip_heredocs(command):
-    """Drop heredoc bodies and join the remaining lines with ';' so each line is its own command."""
-    kept, pending = [], []
-    for line in command.split("\n"):
-        if pending:
-            if line.strip() == pending[0]:
-                pending.pop(0)
-            continue
-        kept.append(HEREDOC.sub("", line))
-        pending = [m.group(2) for m in HEREDOC.finditer(line)]
-    joined = re.sub(r"\\\n", " ", "\n".join(kept))  # backslash line continuations
-    return " ; ".join(l for l in joined.split("\n") if l.strip())
-
-
-def segments(command):
-    """Split a shell command into simple commands (tokens), or None if it can't be parsed."""
-    try:
-        lexer = shlex.shlex(strip_heredocs(command), posix=True, punctuation_chars=";&|")
-        lexer.whitespace_split = True
-        lexer.commenters = ""  # '#' in ${#var} or a URL must not hide the rest of the command
-        tokens = list(lexer)
-    except ValueError:
-        return None
-    out, cur = [], []
-    for t in tokens:
-        if t and set(t) <= set(";&|"):
-            if cur:
-                out.append(cur)
-            cur = []
-        else:
-            cur.append(t)
-    if cur:
-        out.append(cur)
-    return out
 
 
 def flag_value(args, i):
@@ -373,7 +335,10 @@ def main():
         return session_start(event)
     if not re.search(r"\bgh\s+(pr\s+(create|edit)|api\b.*pulls)", command):
         return 0
-    segs = segments(command)
+    try:
+        segs = split_commands(command)
+    except ValueError:
+        segs = None
     if segs is None:
         problems = ["Command can't be parsed (heredoc or $(...) body?); write the body to a file and pass --body-file <file>"]
     else:

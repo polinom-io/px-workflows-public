@@ -60,7 +60,7 @@ px-managed: true
 
 6.7 Temporary privileges: when a step needs a privilege the session lacks (a token scope, a cloud role, `sudo`, an admin setting), never request it alone and never leave it granted. Give the human one command that requests the narrowest privilege, runs the step only if the request succeeded, and revokes it even when the step fails: `<request> && <step>; <revoke> || <revoke>`. The `;` before the revocation is deliberate: with `&&` a failed step would skip it; the `||` retries a revocation that timed out. Prefer a grant that expires on its own over a standing one. Afterwards check that the privilege is gone and say so; if it is not, give the revocation alone. For `sudo` the revocation is `sudo -k`.
 
-6.8 Standing privileges: before a step that needs a privilege (6.7), check whether it is already granted (`gh auth status` for token scopes). If it is and this session did not request it, another session left it: don't use it, tell the human it is standing and give the revocation alone, then run 6.7 as usual. A shared credential (one keyring for every session on the laptop) gives no warning that a scope is still granted.
+6.8 Standing privileges (the scopes the company lists as permanent for the daily token are not standing): before a step that needs a privilege (6.7), check whether it is already granted (`gh auth status` for token scopes). If it is and this session did not request it, another session left it: don't use it, tell the human it is standing and give the revocation alone, then run 6.7 as usual. A shared credential (one keyring for every session on the laptop) gives no warning that a scope is still granted.
 
 ## 7. Building product agents
 

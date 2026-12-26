@@ -111,7 +111,7 @@ px-managed: true
 
 4.15 No stacked PRs: every branch starts from `main`, and one that needs another waits for it to merge.
 
-4.16 A PR without conflicts that misses a required check because the check was renamed on `main`: its owner closes and reopens it, never merges `main` into it. Never close a bot's PR for this: merge it as it is or wait for the bot's next run.
+4.16 A PR without conflicts whose required check is missing because it was renamed on `main`, or fails only because of a defect already fixed on `main`: its owner closes and reopens it, and never merges `main` into it. For a failure, first confirm in the log that it is the only one and that the fix is on `main`, and name the PR with the fix in a comment; never do this to retry an unexplained failure. The new run uses the merge commit GitHub had before the reopen, so check its `main` parent first (`gh api repos/<owner>/<repo>/commits/refs/pull/<N>/merge --jq '.parents[0].sha'`): if it is older than the change, the first reopen only rebuilds it and a second one gets the fresh run. Never reopen a third time: ask the human. Never close a bot's PR for this: merge it as it is or wait for the bot's next run.
 
 ## 5. Claude Code in IDEs
 
@@ -259,12 +259,20 @@ px-managed: true
 
 13.1 Every repo has a `ROADMAP.md` at its root with its planned initiatives, pilots and ideas. Org-wide or cross-repo items go in the `ROADMAP.md` of the shared AI context repository.
 
-13.2 Item format: `## N. Title`, then a line `Status: <status>. Tracking: #<issue>.` (add `Source:` with a link and read date when it comes from outside), then numbered `N.k` and `N.k.j` steps: scope, steps, guardrails, decision point. Items are only added at the end and never renumbered (global rule 2.8).
+13.2 Item format: `## N. Title`, then a line `Status: <status>. Tracking: #<issue>.`, adding only the fields that apply: `Priority:` (high, medium, low), `Owner:` (a role), `Depends on:` (items or issues), `Delegated to:` (repo and item), `Source:` (link and read date). Then numbered `N.k` and `N.k.j` steps: scope, steps, guardrails, decision point. Items are only added at the end and never renumbered (global rule 2.8).
 
-13.3 Status is one of `idea`, `proposed`, `active`, `done`, `dropped`. Update it when the item starts, ends or is dropped; a dropped item keeps its number and says why.
+13.3 Status is one of: `idea` (nobody has decided to do it), `planned` (the owner decided; no work done), `active` (work under way), `on-hold` (work done, then we chose to stop: give the date, what is done and what it waits for), `done` (date and link to the result), `dropped` (date and reason). Update it when the item starts, stops, ends or is dropped. An old `proposed` reads as `planned` if the owner decided it and as `idea` if not; correct it when you next edit the item. The list is closed: a status is added, renamed or removed only by a PR to the shared AI context repository that changes this rule, its check script and the labels together, never by creating a label or writing a new word in a `ROADMAP.md`.
 
 13.4 Capture: when the user voices a new request or idea that is not done in the current task, ask in one line whether to add it to the roadmap. Add it only on a yes, as an `idea` item with one line of scope, in the current PR or in a `docs: add roadmap item` PR. No answer means it is not recorded.
 
-13.5 An item moves to `proposed` once it has a tracking issue, and to `active` when the owner agrees to it. Detailed progress lives in the issue; the roadmap holds the plan and the decision points.
+13.5 `planned`, `active` and `on-hold` need a tracking issue, and only the owner moves an `idea` to `planned`. Never use `planned` when part of the work is done: that is `active` or `on-hold`. Detailed progress lives in the issue; the roadmap holds the plan and the decision points.
 
-13.6 Quarterly review: the repo owner reviews every `idea` and `proposed` item each quarter and moves it on (`proposed`, `active`) or to `dropped` with a reason. Record the review as a dated comment on the repo's tracking issue.
+13.6 Quarterly review: the repo owner reviews every `idea`, `planned` and `on-hold` item each quarter and moves it on, or to `dropped` with a reason. Record the review as a dated comment on the repo's tracking issue.
+
+13.7 File layout, in this order: `# <repo> roadmap`; one line on what the file plans; the contents list (`documentation.md` 2.1 and 2.2); `## 0. About this roadmap` with 0.1 scope, 0.2 the status table, 0.3 external dependencies (item, repo, what it waits for) and 0.4 delegation; then the items from `## 1.` on. Section 0 is only for the roadmap itself, so items keep their numbers.
+
+13.8 Delegation: an item belongs to the roadmap of the repo where the work lands, and its status is kept only there; the item that hands it over says `Delegated to:`. Work across several repos keeps one parent item in the shared AI context repository, with the decision point. A public repo never names a private one: record that dependency only on the private side.
+
+13.9 Roadmap and labels must match. The tracking issue of a `planned`, `active` or `on-hold` item is open with the labels `roadmap` and `status: <status>`; `done` closes it as completed and `dropped` as not planned; an `idea` has no `status:` label. A PR that changes a status changes the label in the same session and is not ready to merge until both match: run the shared AI context repository's `scripts/check-roadmap-labels.py` from the repo root and put its result in the test plan. When they differ, `ROADMAP.md` wins. The organization's roadmap Project shows these issues with one view per label; never edit its Status field.
+
+13.10 Blocked is not a status. When we want to go on with a `planned` or `active` item but someone must act first, keep its status, add the label `blocked` to its tracking issue and add a line of its own below the status line: `Blocked by: <action>, <who>, <YYYY-MM-DD>.`, with a role as who and the day it got blocked as the date. Remove both when the action is done. The check of 13.9 fails when only one of them is there. An issue outside the roadmap can carry the label too, with the same line in a comment; no check covers that one. If we chose to stop, the item is `on-hold` and never `blocked`. Waiting for a date or for work already under way is a dependency (section 0.3 of the roadmap), not a block.
