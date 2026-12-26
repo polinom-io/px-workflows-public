@@ -20,7 +20,9 @@
 # schemas/pr-standard.json (released with this repo, so local pre-PR checks can
 # pin the same rules); a parity job in pr-standard-check.yml keeps them equal.
 #
-# Title and body reach the script only through env vars.
+# The title reaches the script through an env var. The body is read from the event
+# file (GITHUB_EVENT_PATH), never through an expression: the runner prints each
+# step's env in the log, which is public here, so a link would stay there.
 #
 # Identity (step `identity`, every PR, bots included; not in test-mode):
 #   - fails when the PR author, or the author or committer of any commit in the
@@ -135,7 +137,6 @@ jobs:
           TEST_MODE: ${{ inputs.test-mode }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_TITLE: ${{ github.event.pull_request.title }}
-          EVENT_BODY: ${{ github.event.pull_request.body }}
           EVENT_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           TEST_TITLE: ${{ inputs.test-title }}
           TEST_BODY: ${{ inputs.test-body }}
@@ -221,7 +222,13 @@ jobs:
               sys.exit(1)
           src = "TEST_" if test else "EVENT_"
           title = env.get(src + "TITLE", "")
-          body = (env.get(src + "BODY", "") or "").replace("\r\n", "\n")
+          if test:
+              body = env.get("TEST_BODY", "")
+          else:
+              # Not an env var: the runner prints those in the log.
+              with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+                  body = json.load(f)["pull_request"].get("body") or ""
+          body = body.replace("\r\n", "\n")
           is_bot = env.get(src + "AUTHOR_TYPE", "") == "Bot"
           msg = RULES["messages"]
           problems = []
@@ -369,7 +376,6 @@ jobs:
         env:
           REPO_PRIVATE: ${{ github.event.repository.private }}
           AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
-          PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
@@ -412,7 +418,10 @@ jobs:
 
           # Anything but a clear "true" counts as public.
           if env.get("REPO_PRIVATE") != "true":
-              if LINK.search(env.get("PR_BODY") or ""):
+              # Not an env var: the runner prints those in the log.
+              with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+                  body = json.load(f)["pull_request"].get("body") or ""
+              if LINK.search(body):
                   found = warnings if env.get("AUTHOR_TYPE") == "Bot" else errors
                   found.append(f"The PR body has a claude.ai session link, and this repo is public: {FIX}")
               commits = load_commits()

@@ -32,13 +32,19 @@ import json, sys
 print(json.dumps([{"sha": "abc"[i] * 40, "commit": {"message": m}} for i, m in enumerate(sys.argv[1:])]))' "$@" > "$tmp/commits.json"
 }
 
+# write_event <body>: the event file; an empty body is null, as GitHub sends it
+write_event() {
+  python3 -I -c 'import json, sys; print(json.dumps({"pull_request": {"body": sys.argv[1] or None}}))' "$1" > "$tmp/event.json"
+}
+
 fail=0
 # expect <name> <expected exit> <expected output value> <private> <author type> <body> [text the log must have]...
 expect() {
   local name="$1" code="$2" result="$3" private="$4" author="$5" body="$6" out actual got text
   shift 6
   : > "$tmp/output"; : > "$tmp/summary"
-  out=$(REPO_PRIVATE="$private" AUTHOR_TYPE="$author" PR_BODY="$body" COMMITS_FILE="$tmp/commits.json" \
+  write_event "$body"
+  out=$(REPO_PRIVATE="$private" AUTHOR_TYPE="$author" GITHUB_EVENT_PATH="$tmp/event.json" COMMITS_FILE="$tmp/commits.json" \
     GITHUB_OUTPUT="$tmp/output" GITHUB_STEP_SUMMARY="$tmp/summary" python3 -I "$step" 2>&1); actual=$?
   got=$(sed -n 's/^session-links=//p' "$tmp/output")
   if [ "$actual" != "$code" ]; then echo "FAIL  $name (expected exit $code, got $actual): $out"; fail=1; return; fi

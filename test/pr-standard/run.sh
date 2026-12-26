@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Parity between pr-standard.yml and schemas/pr-standard.json, plus a check
 # that a deliberate mismatch is caught, then the tests of the identity and
-# session-links steps.
+# session-links steps and of how the body reaches the scripts.
 set -u
 here=$(cd "$(dirname "$0")" && pwd); repo_root=$(cd "$here/../.." && pwd)
 fail=0
@@ -14,4 +14,5 @@ elif grep -q '.title.max_length: workflow=72 file=80' <<<"$out"; then echo "ok  
 else echo "FAIL  mismatch output unexpected: $out"; fail=1; fi
 bash "$here/identity.sh" || fail=1
 bash "$here/session-links.sh" || fail=1
+bash "$here/event-body.sh" || fail=1
 exit "$fail"
