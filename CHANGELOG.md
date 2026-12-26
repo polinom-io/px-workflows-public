@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.24.0](https://github.com/polinom-io/px-workflows-public/compare/v0.23.0...v0.24.0) (2026-12-26)
+
+
+### Features
+
+* **ci-swift:** apply paths on pushes to main ([#113](https://github.com/polinom-io/px-workflows-public/issues/113)) ([bc5de99](https://github.com/polinom-io/px-workflows-public/commit/bc5de99666c6d86b0c8a676632bcab5e6675179f))
+* **pr-standard:** reject the shared admin account and web-UI merges ([#108](https://github.com/polinom-io/px-workflows-public/issues/108)) ([3946a2e](https://github.com/polinom-io/px-workflows-public/commit/3946a2ec39d0c5f75dfd465558f8d5b906634418))
+
+
+### Bug Fixes
+
+* **docs-numbering:** accept 0 as the first section ([#112](https://github.com/polinom-io/px-workflows-public/issues/112)) ([d69c181](https://github.com/polinom-io/px-workflows-public/commit/d69c1815e39627900e114e6c31c4c9cadad0148f))
+
 ## [0.23.0](https://github.com/polinom-io/px-workflows-public/compare/v0.22.0...v0.23.0) (2026-12-23)
 
 
