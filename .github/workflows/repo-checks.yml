@@ -1,22 +1,32 @@
-# The short repo checks as steps of one job: gitignore-check, docs-numbering and
-# lockfiles-check. GitHub bills each job of a private repo rounded up to the
-# minute, so three checks of a few seconds cost three minutes as three jobs and
-# one minute here. The three workflows stay for callers that use only one.
+# The short repo checks as steps of one job: gitignore-check, docs-numbering,
+# lockfiles-check, ios-signing-check and the caller's own lint script. GitHub
+# bills each job of a private repo rounded up to the minute, so checks of a few
+# seconds cost a minute each as separate jobs and one minute in total here. The
+# single workflows stay for callers that use only one.
 #
 # Turn on each check with its input; at least one is required:
 #   - `gitignore: true`: .gitignore keeps the secrets block last (gitignore-check.yml);
 #   - `numbering-files`: glob patterns of the docs to check (docs-numbering.yml);
-#   - `lockfiles: true`: every manifest is covered in .lockfiles.json (lockfiles-check.yml).
+#   - `lockfiles: true`: every manifest is covered in .lockfiles.json (lockfiles-check.yml);
+#   - `ios-signing: true`: signing identities stay out of git (ios-signing-check.yml,
+#     with allow-committed-team off; a repo that needs it on calls that workflow);
+#   - `lint-script`: a command of the caller's repo, such as `scripts/lint.sh`.
 # What each check verifies is described in the header of its own workflow.
 #
 # Every enabled check runs even when an earlier one fails, each as its own step,
 # so one run shows all the problems. The job fails if any of them failed, or if
 # an enabled check never ran.
 #
+# The lint script is caller code, so it runs last, after the report step: what it
+# writes to GITHUB_ENV, GITHUB_PATH or the checkout reaches no other check, and
+# the job's result is computed from the step outcomes, not by a later step. It
+# gets no token. shellcheck and zsh are installed from the image's apt sources
+# when missing. Raise `timeout-minutes` if the script needs more than the default.
+#
 # pr-standard.yml stays apart on purpose: it reacts to title and body edits,
 # which must not rerun these checks.
 #
-# The scripts are copies of the ones in the three workflows: change both
+# The scripts are copies of the ones in the single workflows: change both
 # together (test/repo-checks/run.sh fails when they differ).
 #
 # Caller example (pin by full commit SHA); the check is named `<caller job> / check`:
@@ -38,6 +48,10 @@
 #         numbering-files: |
 #           docs/**/*.md
 #           ROADMAP.md
+#         ios-signing: true
+#         ios-signing-directory: apps/mobile
+#         lint-script: scripts/lint.sh
+#         timeout-minutes: 5
 name: repo-checks
 
 on:
@@ -57,8 +71,24 @@ on:
         description: Check that every dependency manifest is covered by a lockfile
         type: boolean
         default: false
+      ios-signing:
+        description: Check that iOS signing identities stay out of git
+        type: boolean
+        default: false
+      ios-signing-directory:
+        description: >-
+          ios-signing: folder to check, relative to working-directory; only tracked
+          files under it are read (for example the Flutter app of a monorepo)
+        type: string
+        default: .
+      lint-script:
+        description: >-
+          Command from the caller's repo, run with bash in working-directory after
+          every other check, with shellcheck and zsh available. Empty = off
+        type: string
+        default: ""
       working-directory:
-        description: Directory the three checks run in
+        description: Directory the checks run in
         type: string
         default: .
       secrets-header:
@@ -105,6 +135,12 @@ on:
       lockfiles:
         description: pass, fail or off
         value: ${{ jobs.check.outputs.lockfiles }}
+      ios-signing:
+        description: pass, fail or off
+        value: ${{ jobs.check.outputs.ios-signing }}
+      lint:
+        description: pass, fail or off
+        value: ${{ jobs.check.outputs.lint }}
 
 permissions:
   contents: read
@@ -118,10 +154,13 @@ jobs:
     permissions:
       contents: read
     outputs:
-      result: ${{ steps.report.outputs.result }}
+      # The lint script runs after the report step, so its outcome is added here.
+      result: ${{ steps.report.outputs.result == 'pass' && (inputs.lint-script == '' || steps.lint.outcome == 'success') && 'pass' || 'fail' }}
       gitignore: ${{ steps.report.outputs.gitignore }}
       numbering: ${{ steps.report.outputs.numbering }}
       lockfiles: ${{ steps.report.outputs.lockfiles }}
+      ios-signing: ${{ steps.report.outputs.ios-signing }}
+      lint: ${{ inputs.lint-script == '' && 'off' || steps.lint.outcome == 'success' && 'pass' || 'fail' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout
@@ -505,6 +544,371 @@ jobs:
 
           finish
 
+      - name: Check iOS signing settings
+        id: ios-signing
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && inputs.ios-signing }}
+        continue-on-error: ${{ !inputs.enforce }}
+        working-directory: ${{ inputs.working-directory }}/${{ inputs.ios-signing-directory }}
+        env:
+          ALLOW_COMMITTED_TEAM: false
+        run: |
+          set -euo pipefail
+          problems=()
+          projects=0
+
+          # One pass over each tracked project file. It prints the problems: signing
+          # keys in a target's configurations, and DEVELOPMENT_TEAM in the project's
+          # own ones unless the team may be committed. It also prints, for each
+          # configuration of a signed target (app, extension, unit or UI tests), a
+          # line "base<TAB>target<TAB>configuration<TAB>target base<TAB>project base"
+          # with the base xcconfig paths relative to the folder holding the
+          # .xcodeproj ("-" none, "?" outside the project's groups); the project's
+          # configuration of the same name is inherited. Objects in a pbxproj start
+          # at two tabs ("<24 hex id> ... = {") and end with "};" at two tabs; file
+          # references fit on one line; the targets' configuration lists lead to
+          # their XCBuildConfiguration objects, and group children to their paths.
+          pbxproj_scan() {
+            awk -v file="$1" -v allow_team="$ALLOW_COMMITTED_TEAM" '
+              function field(s, key,   v) {
+                if (!match(s, "[{; \t]" key " = (\"[^\"]*\"|[^;]*);")) return ""
+                v = substr(s, RSTART, RLENGTH - 1); sub(/^[^=]*= /, "", v); gsub(/"/, "", v)
+                return v
+              }
+              # Path of a file reference: its own path joined to its groups paths,
+              # up to the main group or a SOURCE_ROOT entry; "?" for other trees.
+              function resolve(id,   r, x, steps) {
+                r = ""; x = id
+                for (steps = 0; steps < 64; steps++) {
+                  if (pth[x] != "") r = (r == "" ? pth[x] : pth[x] "/" r)
+                  if (tree[x] == "SOURCE_ROOT") break
+                  if (tree[x] != "<group>") return "?"
+                  if (!(x in parent)) break
+                  x = parent[x]
+                }
+                return (r == "" ? "?" : r)
+              }
+              { sub(/\r$/, "") }
+              /^\t\t[0-9A-Fa-f]+ .*= \{/ {
+                cur = $1; isa[cur] = ""; inlist = 0
+                if ($0 ~ /\};[ \t]*$/) { pth[cur] = field($0, "path"); tree[cur] = field($0, "sourceTree"); cur = "" }
+                next
+              }
+              cur != "" && /^\t\t\};[ \t]*$/ { cur = ""; inlist = 0; next }
+              cur == "" { next }
+              /^[ \t]*isa = / { v = $0; sub(/.*isa = /, "", v); sub(/;.*/, "", v); isa[cur] = v; next }
+              /^[ \t]*name = / && !(cur in oname) { v = $0; sub(/.*name = /, "", v); sub(/;[ \t]*$/, "", v); gsub(/"/, "", v); oname[cur] = v; next }
+              /^[ \t]*buildConfigurationList = / { v = $0; sub(/.*buildConfigurationList = /, "", v); split(v, a, /[ ;]/); cfglist[cur] = a[1]; next }
+              /^\t\t\tpath = / { pth[cur] = field($0, "path"); next }
+              /^\t\t\tsourceTree = / { tree[cur] = field($0, "sourceTree"); next }
+              /^\t\t\tproductType = / { ptype[cur] = field($0, "productType"); next }
+              /^\t\t\tbaseConfigurationReference = / { v = $0; sub(/.*= /, "", v); split(v, a, /[ ;]/); base[cur] = a[1]; next }
+              /^[ \t]*buildConfigurations = \(/ { inlist = 1; next }
+              /^\t\t\tchildren = \(/ { inlist = 2; next }
+              inlist && /^[ \t]*\);/ { inlist = 0; next }
+              inlist {
+                v = $0; sub(/^[ \t]*/, "", v); split(v, a, /[ ,]/)
+                if (inlist == 1) members[cur] = members[cur] " " a[1]; else parent[a[1]] = cur
+                next
+              }
+              /^[ \t]*"?(DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER)(\[[^]]*\])?"? = / {
+                k = $0; sub(/^[ \t]*"?/, "", k); sub(/"? = .*/, "", k)
+                v = $0; sub(/^[^=]*= /, "", v); sub(/;[ \t]*$/, "", v)
+                if (v != "" && v != "\"\"") {
+                  hits[cur] = hits[cur] (hits[cur] == "" ? "" : ", ") k
+                  if (k ~ /^DEVELOPMENT_TEAM/) teamhits[cur] = teamhits[cur] (teamhits[cur] == "" ? "" : ", ") k
+                }
+                next
+              }
+              /^[ \t]*DevelopmentTeam = / {
+                v = $0; sub(/.*DevelopmentTeam = /, "", v); sub(/;[ \t]*$/, "", v)
+                if (v != "" && v != "\"\"") attr = 1
+                next
+              }
+              END {
+                if (attr) printf "%s: TargetAttributes sets DevelopmentTeam; remove it and set the team in an xcconfig\n", file
+                for (t in isa) {
+                  if (isa[t] == "PBXProject" && allow_team != "true" && (t in cfglist)) {
+                    n = split(members[cfglist[t]], ids, " ")
+                    for (i = 1; i <= n; i++) {
+                      c = ids[i]
+                      if (teamhits[c] != "") printf "%s: project configuration %s sets %s; leave it empty and set the team in Signing.local.xcconfig\n", file, oname[c], teamhits[c]
+                    }
+                    continue
+                  }
+                  if (isa[t] !~ /^PBX(Native|Aggregate|Legacy)Target$/ || !(t in cfglist)) continue
+                  n = split(members[cfglist[t]], ids, " ")
+                  for (i = 1; i <= n; i++) {
+                    c = ids[i]
+                    if (hits[c] != "") printf "%s: target %s, configuration %s sets %s in its build settings; set it in an xcconfig instead\n", file, oname[t], oname[c], hits[c]
+                  }
+                }
+                for (t in isa) {
+                  if (isa[t] != "PBXProject" || !(t in cfglist)) continue
+                  n = split(members[cfglist[t]], ids, " ")
+                  for (i = 1; i <= n; i++) if (ids[i] in base) pbase[oname[ids[i]]] = base[ids[i]]
+                }
+                for (t in isa) {
+                  if (isa[t] != "PBXNativeTarget" || !(t in cfglist)) continue
+                  if (ptype[t] !~ /^com\.apple\.product-type\.(application|app-extension|extensionkit-extension|watchkit2-extension|bundle\.unit-test|bundle\.ui-testing)/) continue
+                  n = split(members[cfglist[t]], ids, " ")
+                  for (i = 1; i <= n; i++) {
+                    c = ids[i]
+                    printf "base\t%s\t%s\t%s\t%s\n", oname[t], oname[c], (c in base) ? resolve(base[c]) : "-", (oname[c] in pbase) ? resolve(pbase[oname[c]]) : "-"
+                  }
+                }
+              }
+            ' "$1" | sort
+          }
+
+          # "a/./b/../c" -> "a/c"; a leading ".." stays (outside the checked folder).
+          normpath() {
+            local IFS=/ part
+            local -a parts out=()
+            read -ra parts <<<"$1"
+            for part in "${parts[@]}"; do
+              case "$part" in
+                '' | .) ;;
+                ..) if [ "${#out[@]}" -gt 0 ] && [ "${out[-1]}" != .. ]; then unset 'out[-1]'; else out+=(..); fi ;;
+                *) out+=("$part") ;;
+              esac
+            done
+            printf '%s\n' "${out[*]}"
+          }
+
+          # True when a tracked xcconfig is a Signing.xcconfig or reaches one through
+          # its #include / #include? lines (relative to the including file). Untracked
+          # files (Generated.xcconfig, Pods) and cycles end the chain.
+          declare -A tracked=() seen=()
+          reaches_signing() {
+            local file="$1" inc
+            [ -n "${tracked[$file]+x}" ] && [ -z "${seen[$file]+x}" ] || return 1
+            seen[$file]=1
+            case "$file" in Signing.xcconfig | */Signing.xcconfig) return 0 ;; esac
+            while IFS= read -r inc; do
+              case "$inc" in /* | '<'*) continue ;; esac
+              if reaches_signing "$(normpath "$(dirname "$file")/$inc")"; then return 0; fi
+            done < <(tr -d '\r' < "$file" | sed -nE 's/^[[:space:]]*#include\??[[:space:]]*"([^"]+)".*/\1/p')
+            return 1
+          }
+
+          # The same scan for the Xcode 27 project format, `project.xcproj`: JSON with
+          # comments and trailing commas. It prints the same problem and "base" lines.
+          # Build settings may carry conditions (`KEY[config=Debug]`, `KEY[sdk=...]`); a
+          # key without `[config=...]` applies to every project configuration, and a
+          # setting inside a named configuration entry applies to that configuration.
+          # Base files ("file") resolve through the project's `files` paths, by path or
+          # by unique file name; any other name is taken as a path from the project folder.
+          xcproj_scan() {
+            python3 -I - "$1" "$ALLOW_COMMITTED_TEAM" <<'PY' | sort
+          import json, os, re, sys
+
+          path, allow_team = sys.argv[1], sys.argv[2] == "true"
+
+
+          def strip(text, drop):
+              # Copy text outside strings through drop(text, i), which returns the index
+              # to continue from (i to keep the character).
+              out, i, n = [], 0, len(text)
+              while i < n:
+                  if text[i] == '"':
+                      j = i + 1
+                      while j < n and text[j] != '"':
+                          j += 2 if text[j] == "\\" else 1
+                      out.append(text[i:j + 1]); i = j + 1
+                      continue
+                  k = drop(text, i)
+                  if k == i:
+                      out.append(text[i]); i += 1
+                  else:
+                      i = k
+              return "".join(out)
+
+
+          def comment(text, i):
+              if text.startswith("//", i):
+                  j = text.find("\n", i)
+                  return len(text) if j < 0 else j
+              if text.startswith("/*", i):
+                  j = text.find("*/", i + 2)
+                  return len(text) if j < 0 else j + 2
+              return i
+
+
+          def trailing_comma(text, i):
+              if text[i] == "," and re.match(r"\s*[]}]", text[i + 1:i + 200] or "x"):
+                  return i + 1
+              return i
+
+
+          try:
+              with open(path, encoding="utf-8") as handle:
+                  project = json.loads(strip(strip(handle.read(), comment), trailing_comma))
+              if not isinstance(project, dict):
+                  raise ValueError("not an object")
+          except (ValueError, UnicodeDecodeError) as error:
+              print(f"{path}: could not be read as a project file ({type(error).__name__}); fix it so the check can verify its signing settings")
+              sys.exit(0)
+
+          KEY = re.compile(r"(DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER)((?:\[[^]]*\])*)")
+          ATTRIBUTE = re.compile(r"(?i)development[-_]?team")
+          SIGNED = re.compile(r"(com\.apple\.product-type\.)?(application|app-extension|extensionkit-extension|watchkit2-extension|bundle\.unit-test|bundle\.ui-testing)")
+
+
+          def entries(value):
+              return [e for e in value if isinstance(e, dict)] if isinstance(value, list) else []
+
+
+          configs = [e["name"] for e in entries(project.get("configurations")) if isinstance(e.get("name"), str)]
+
+
+          def hits(node, config=None, found=None, attributes=None):
+              # Signing keys with a value, as {configuration: [key, ...]}, and whether a
+              # team attribute (not a build setting) is set.
+              found = {} if found is None else found
+              attributes = [] if attributes is None else attributes
+              if isinstance(node, dict):
+                  if isinstance(node.get("name"), str) and node["name"] in configs:
+                      config = node["name"]
+                  for key, value in node.items():
+                      if key == "targets":
+                          continue
+                      set_ = value not in ("", None, [], {})
+                      match = KEY.fullmatch(key)
+                      if match and set_:
+                          conditions = re.findall(r"\[([^]]*)\]", match.group(2))
+                          names = [c[len("config="):] for c in conditions if c.startswith("config=")]
+                          shown = match.group(1) + "".join(f"[{c}]" for c in conditions if not c.startswith("config="))
+                          for name in names or ([config] if config else configs or ["(all)"]):
+                              found.setdefault(name, []).append(shown)
+                      elif ATTRIBUTE.fullmatch(key) and set_ and isinstance(value, (str, int)):
+                          attributes.append(key)
+                      else:
+                          hits(value, config, found, attributes)
+              elif isinstance(node, list):
+                  for value in node:
+                      hits(value, config, found, attributes)
+              return found, attributes
+
+
+          def file_paths(items, prefix=""):
+              for entry in entries(items):
+                  own = entry.get("path") if isinstance(entry.get("path"), str) else ""
+                  full = os.path.normpath(os.path.join(prefix, own)) if own else prefix
+                  if entry.get("kind") == "group":
+                      yield from file_paths(entry.get("children"), full)
+                  elif own and not own.startswith("<"):
+                      yield full
+
+
+          paths = list(file_paths(project.get("files")))
+
+
+          def resolve(name):
+              if not isinstance(name, str) or name == "":
+                  return "-"
+              if name in paths:
+                  return name
+              same = [p for p in paths if os.path.basename(p) == name]
+              return same[0] if len(same) == 1 else name
+
+
+          project_found, project_attributes = hits(project)
+          if not allow_team:
+              for config in configs:
+                  teams = [k for k in project_found.get(config, []) if k.startswith("DEVELOPMENT_TEAM")]
+                  if teams:
+                      print(f"{path}: project configuration {config} sets {', '.join(teams)}; leave it empty and set the team in Signing.local.xcconfig")
+          if project_attributes:
+              print(f"{path}: the project sets {project_attributes[0]}; remove it and set the team in an xcconfig")
+
+          project_base = {e.get("name"): e.get("file") for e in entries(project.get("configurations"))}
+          for target in entries(project.get("targets")):
+              name = target.get("name", "?")
+              found, attributes = hits(target)
+              for config in sorted(found):
+                  print(f"{path}: target {name}, configuration {config} sets {', '.join(found[config])} in its build settings; set it in an xcconfig instead")
+              if attributes:
+                  print(f"{path}: target {name} sets {attributes[0]}; remove it and set the team in an xcconfig")
+              if not SIGNED.match(str(target.get("product-type", ""))):
+                  continue
+              target_base = {e.get("name"): e.get("file") for e in entries(target.get("specialized-configurations"))}
+              for config in configs:
+                  print(f"base\t{name}\t{config}\t{resolve(target_base.get(config))}\t{resolve(project_base.get(config))}")
+          PY
+          }
+
+          files=()
+          while IFS= read -r -d '' f; do files+=("$f"); tracked[$f]=1; done < <(git ls-files -z)
+
+          # Every tracked *.xcodeproj folder must hold a project file this check reads,
+          # so a new or unknown format fails instead of passing unchecked.
+          declare -A xcodeprojs=() read_projects=()
+          for f in "${files[@]}"; do
+            case "$f" in *.xcodeproj/*) xcodeprojs[${f%%.xcodeproj/*}.xcodeproj]=1 ;; esac
+          done
+
+          for f in "${files[@]}"; do
+            case "$f" in
+              *.xcodeproj/project.pbxproj | *.xcodeproj/project.xcproj)
+                projects=$((projects + 1))
+                read_projects[${f%/*}]=1
+                scan=pbxproj_scan
+                if [[ "$f" == *.xcproj ]]; then scan=xcproj_scan; fi
+                projdir=$(dirname "$(dirname "$f")")
+                while IFS= read -r p; do
+                  if [[ "$p" != base$'\t'* ]]; then problems+=("$p"); continue; fi
+                  IFS=$'\t' read -r _ target config base projbase <<<"$p"
+                  reached=no
+                  for b in "$base" "$projbase"; do
+                    case "$b" in - | '?') continue ;; esac
+                    seen=()
+                    if reaches_signing "$(normpath "$projdir/$b")"; then reached=yes; break; fi
+                  done
+                  if [ "$reached" = no ]; then
+                    problems+=("$f: target $target, configuration $config does not reach Signing.xcconfig through its base configuration or the project's; set a base configuration whose #include chain reaches it")
+                  fi
+                done < <("$scan" "$f")
+                ;;
+              Signing.local.xcconfig | */Signing.local.xcconfig)
+                problems+=("$f: Signing.local.xcconfig is tracked; remove it from git (git rm --cached) and git-ignore it")
+                ;;
+              Signing.xcconfig | */Signing.xcconfig)
+                if [ "$ALLOW_COMMITTED_TEAM" != true ]; then
+                  while IFS= read -r n; do
+                    problems+=("$f:$n: DEVELOPMENT_TEAM has a value; leave it empty here and set it in Signing.local.xcconfig")
+                  done < <(awk '
+                    { sub(/\r$/, ""); sub(/\/\/.*/, "") }
+                    /^[ \t]*DEVELOPMENT_TEAM(\[[^]]*\])?[ \t]*=/ {
+                      v = $0; sub(/^[^=]*=/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v)
+                      if (v != "" && v !~ /^\$[({][A-Za-z0-9_]+[)}]$/) print NR
+                    }' "$f")
+                fi
+                ;;
+            esac
+          done
+
+          for d in "${!xcodeprojs[@]}"; do
+            if [ -z "${read_projects[$d]:-}" ]; then
+              problems+=("$d: no tracked project.pbxproj or project.xcproj; the check cannot read this project, so track its project file")
+            fi
+          done
+
+          if [ "${#problems[@]}" -eq 0 ]; then result=pass; else result=fail; fi
+          joined=""
+          if [ "$result" = fail ]; then joined=$(printf '%s; ' "${problems[@]}"); joined=${joined%; }; fi
+          {
+            echo "result=$result"
+            echo "problems=$joined"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### iOS signing check: $result"
+            for p in "${problems[@]}"; do echo "- $p"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$projects" -eq 0 ]; then echo "::notice::No tracked .xcodeproj/project.pbxproj or project.xcproj in this repo."; fi
+          for p in "${problems[@]}"; do echo "::error::$p"; done
+          if [ "$result" = fail ]; then exit 1; fi
+          echo "Signing settings come from xcconfig files only (${projects} project file(s) checked)."
+
       - name: Report each check
         id: report
         if: ${{ !cancelled() }}
@@ -516,6 +920,9 @@ jobs:
           NUMBERING: ${{ steps.numbering.outcome }}
           LOCKFILES_ON: ${{ inputs.lockfiles }}
           LOCKFILES: ${{ steps.lockfiles.outcome }}
+          IOS_SIGNING_ON: ${{ inputs.ios-signing }}
+          IOS_SIGNING: ${{ steps.ios-signing.outcome }}
+          LINT_ON: ${{ inputs.lint-script != '' }}
         run: |
           result=pass
           enabled=0
@@ -533,9 +940,41 @@ jobs:
           report gitignore "$GITIGNORE_ON" "$GITIGNORE"
           report numbering "$NUMBERING_ON" "$NUMBERING"
           report lockfiles "$LOCKFILES_ON" "$LOCKFILES"
+          report ios-signing "$IOS_SIGNING_ON" "$IOS_SIGNING"
+          # The lint script runs after this step and fails the job by itself.
+          if [ "$LINT_ON" = true ]; then
+            enabled=$((enabled + 1))
+            echo "- lint: see its own step" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "$enabled" -eq 0 ]; then
-            echo "::error::no check is on: set gitignore, numbering-files or lockfiles"
+            echo "::error::no check is on: set gitignore, numbering-files, lockfiles, ios-signing or lint-script"
             result=fail
           fi
           echo "result=$result" >> "$GITHUB_OUTPUT"
           if [ "$result" = fail ] && [ "$ENFORCE" = true ]; then exit 1; fi
+
+      # Caller code from here on: keep the lint script last, with no step after it.
+      - name: Install lint tools
+        id: lint-tools
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && inputs.lint-script != '' }}
+        continue-on-error: ${{ !inputs.enforce }}
+        run: |
+          missing=()
+          for tool in shellcheck zsh; do
+            command -v "$tool" >/dev/null || missing+=("$tool")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends "${missing[@]}"
+          fi
+          shellcheck --version | sed -n 's/^version: /shellcheck: /p'
+          zsh --version
+
+      - name: Run the lint script
+        id: lint
+        if: ${{ !cancelled() && steps.lint-tools.outcome == 'success' }}
+        continue-on-error: ${{ !inputs.enforce }}
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          LINT_SCRIPT: ${{ inputs.lint-script }}
+        run: bash -euo pipefail -c "$LINT_SCRIPT"
