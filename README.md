@@ -44,7 +44,7 @@ jobs:
 | [`agent-trigger-gate.yml`](.github/workflows/agent-trigger-gate.yml) | Trust gate for workflows that run an AI agent: output `trusted` is true only for OWNER, MEMBER or COLLABORATOR authors with write access, or allowed bots; untrusted authors are skipped, never a failure (`gate` job). Caller example in the file header |
 | [`tree-tested.yml`](.github/workflows/tree-tested.yml) | On a push to main, output `tested=true` when the pushed tree already passed in the merged pull request, so the caller skips its quality jobs and the gate accepts it (`tree` job, `tree-tested-job` in gate.yml). See "Skip repeat runs on main" |
 | [`lockfiles-check.yml`](.github/workflows/lockfiles-check.yml) | Every dependency manifest is covered by a committed lockfile, listed in `.lockfiles.json` and updated by Dependabot (`check` job) |
-| [`repo-checks.yml`](.github/workflows/repo-checks.yml) | gitignore-check, docs-numbering and lockfiles-check as steps of one job, each turned on by its input (`check` job). See "Short checks in one job" |
+| [`repo-checks.yml`](.github/workflows/repo-checks.yml) | gitignore-check, docs-numbering, lockfiles-check, ios-signing-check and the caller's lint script as steps of one job, each turned on by its input (`check` job). See "Short checks in one job" |
 | [`mermaid-check.yml`](.github/workflows/mermaid-check.yml) | Every Mermaid diagram in the given Markdown files renders (`check` job); `files` takes glob patterns. See "Mermaid check" |
 
 Inputs, required permissions and caller examples are in each file's header.
@@ -235,7 +235,7 @@ A release-please pull request changes only the changelog, the manifest and versi
 
 ## Short checks in one job
 
-GitHub bills private-repo minutes per job, rounded up. `repo-checks.yml` runs gitignore-check, docs-numbering and lockfiles-check as steps of one job, so a private caller of the three pays one minute per run instead of three. Public repos run free and gain only fewer jobs in the queue.
+GitHub bills private-repo minutes per job, rounded up. `repo-checks.yml` runs gitignore-check, docs-numbering, lockfiles-check, ios-signing-check and the caller's lint script as steps of one job, so a private caller of several short checks pays for one job per run instead of one per check. Public repos run free and gain only fewer jobs in the queue.
 
 ```yaml
 jobs:
@@ -248,13 +248,20 @@ jobs:
       lockfiles: true
       numbering-files: |
         docs/**/*.md
+      # Optional, off by default:
+      ios-signing: true
+      ios-signing-directory: apps/mobile
+      lint-script: scripts/lint.sh
+      timeout-minutes: 5
 ```
 
 1. Every enabled check runs even when an earlier one fails, and the job's log and summary show each result. A call with no check on fails.
-2. To migrate, replace the jobs that call the three workflows with this one, and in the same pull request replace their ids with `checks` in the `needs` of the `ci` job. A repo that requires only `ci / gate` changes nothing else.
+2. To migrate, replace the jobs that call the single workflows with this one, and in the same pull request replace their ids with `checks` in the `needs` of the `ci` job. A repo that requires only `ci / gate` changes nothing else.
 3. A repo whose ruleset requires a single check by name (for example `gitignore / check`) must first require `ci / gate` or `checks / check` instead: a required check that no longer runs blocks every pull request.
 4. The job runs on `ubuntu-24.04`, because lockfiles-check needs its tools. A caller of gitignore-check alone keeps that workflow, which runs on the cheaper `ubuntu-slim`.
 5. `pr-standard.yml` stays apart: it also runs when the title or body is edited, which must not rerun these checks.
+6. `ios-signing: true` runs the same script as `ios-signing-check.yml` on `ios-signing-directory` (relative to `working-directory`). It never allows a committed team: a repo that needs `allow-committed-team` keeps calling that workflow.
+7. `lint-script` is a command from the caller's repo, run with bash (`-euo pipefail`) in `working-directory`. It runs last, after the results of the other checks are recorded, so it can't change them, and it gets no token. `shellcheck` and `zsh` are installed with apt when the runner lacks them, so their versions follow the runner image: pass the `runner` the script is written for, and raise `timeout-minutes` (default 3) if it needs longer.
 
 ## iOS signing check
 
