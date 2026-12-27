@@ -198,8 +198,31 @@ jobs:
 
 1. How it decides: on `pull_request` it records the merge commit's tree as a `tree-tested` annotation on its own check run. On a push to the default branch it takes the merged pull request of the pushed commit (a squash merge, one parent) and looks for a successful `pull_request` run of the same workflow on the PR's final head, with no skipped job, whose recorded tree equals the pushed tree.
 2. Worth it only where the skipped jobs bill more than the lookup's one `ubuntu-slim` minute: a CI averaging over about 2 minutes per push. One-minute workflows gain nothing.
-3. Never skip with it: `security.yml`, release or deploy jobs, jobs that only run on main (ci-swift on main: its UI tests, and the unit tests of pull requests that ran without the `macos` label), or jobs a `paths` filter may skip on pull requests (ci-node with `paths` reports success without building).
+3. Never skip with it: `security.yml`, release or deploy jobs, jobs that only run on main (such as ci-swift's UI tests; see item 5), or jobs a `paths` filter may skip on pull requests (ci-node with `paths` reports success without building).
 4. Repo-local CI can use it too; the caller job id must call `tree-tested.yml` directly, so its check reads `<id> / tree`.
+5. With `ci-swift.yml` it saves the macOS run on main, but only while main tests nothing that the pull request didn't. A pull request run where macOS was skipped (no `macos` label, a draft, or no change in `paths`) has a skipped job, so it never counts and main builds as usual. With `ui-test-target` set, main also runs UI tests that pull requests skip by default: set `ui-tests: true` or don't use the skip. Put both jobs in the same workflow file:
+
+   ```yaml
+   jobs:
+     tree:
+       permissions:
+         actions: read
+         checks: read
+         contents: read
+         pull-requests: read
+       uses: polinom-io/px-workflows-public/.github/workflows/tree-tested.yml@<sha> # vX.Y.Z
+     ios:
+       needs: tree
+       if: ${{ !cancelled() && needs.tree.outputs.tested != 'true' }}
+       permissions:
+         contents: read
+       uses: polinom-io/px-workflows-public/.github/workflows/ci-swift.yml@<sha> # vX.Y.Z
+       with:
+         # project, scheme, unit-test-target, paths: as in ci-swift.yml's example;
+         # no ui-test-target unless ui-tests is true
+   ```
+
+   On pull requests `tested` is always `false`, so a required `ios / ci` still reports.
 
 ## Skip checks on release pull requests
 
