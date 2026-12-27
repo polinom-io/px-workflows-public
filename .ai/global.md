@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 px-managed: true
-px-ai-context: 3.6.0
+px-ai-context: 3.7.0
 ---
 # Polinom.io — global defaults
 

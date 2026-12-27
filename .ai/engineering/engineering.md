@@ -53,6 +53,18 @@ px-managed: true
 
 1.4.25 AGENTS.md holds this list in a block between `px-ai-index` markers that the context sync rewrites on every run from the files it copied and the triggers above. Don't edit inside the block; a file the sync sends needs a 1.4.N trigger here first (CI checks it). Repo-owned `.ai/` files with no item here are listed as "no trigger yet": add one here or describe them outside the block. Synced `.ai/` files carry `px-managed: true` in their frontmatter, and `.ai/global.md` also carries `px-ai-context: <version>`, the one place that says which context release the repo has (Biome formats AGENTS.md but skips `.ai/`, so the version can't live in AGENTS.md's frontmatter). Report that version when a session seems to miss a rule.
 
+1.5 Required structure: the repo standard (`standard/repo-standard.json` in the org `.github` repo) says which files and sections every repo must have. The templates only give a new repo its start, and must meet the standard like any other repo. To add, change or remove a required file or section, follow this order:
+
+1.5.1 Change the standard first, with severity `report`.
+
+1.5.2 Update both templates.
+
+1.5.3 Run the standard audit and fix each repo it lists, with a PR in that repo that keeps the repo's own content.
+
+1.5.4 Raise the severity to `required` when every repo passes.
+
+1.5.5 Never deliver structure through the context sync: it only sends content that is the same in every repo, and would overwrite what each repo wrote.
+
 ## 2. Commits and PRs
 
 2.1 Conventional Commits 1.0.0: `<type>(<scope>)!: <subject>`; subject imperative, lowercase, no period, ≤ 72 chars, English.
@@ -139,6 +151,18 @@ px-managed: true
 
 6.4 Work in another repo gets its own issue there, linked as a sub-issue. Public repos never link back to a private repo's issues; the private issue links to the public work.
 
+6.5 Every open issue has exactly one assignee: the person who answers for its result, even when an agent does the work. Set it when creating the issue (`gh issue create --assignee @me` assigns the person whose account the agent uses), or name someone else when they agreed to take it. Never assign the shared admin account. A parent issue has its own assignee. If you find an open issue without one, ask the user who takes it; don't guess.
+
+6.6 Updating the issue is part of the work, not a step for later. Whoever does the work, person or agent, does this in the same session:
+
+6.6.1 Start: check that the issue exists, is open and has an assignee. If it is assigned to someone else, ask before starting. If there is no issue for a deliverable, propose one first; a fix that fits in one small PR needs none.
+
+6.6.2 PR: the body says `Closes #N` when the PR finishes the issue and `Refs #N` when it doesn't (public repos follow 6.4).
+
+6.6.3 Merge, block or end of session with work left: post a comment (6.3) with what changed, what is left and who acts next. For a block, also follow 13.10.
+
+6.6.4 End: close the issue only when its deliverable is done, with a link to the result. If the work changes hands, change the assignee and say so in a comment.
+
 ## 7. Commit signing
 
 7.1 Every commit is signed, on every branch: `main` in every `polinom-io` repo rejects PRs with unsigned commits.
@@ -167,11 +191,11 @@ px-managed: true
 
 ## 8. Releases
 
-8.1 Every repo releases with release-please (`googleapis/release-please-action@v4`) using `release-please-config.json` and `.release-please-manifest.json`, with `include-component-in-tag: false` so tags are `vX.Y.Z`. It keeps a release PR open with the version bump and CHANGELOG; merging it tags, creates the GitHub release and triggers publishing. Only `feat`, `fix`, `perf`, `revert` and breaking changes produce a release; `docs`, `chore`, `ci` and the rest don't. New repos start with `"initial-version": "0.1.0"` and `"bump-minor-pre-major": true` in `release-please-config.json`; without them the first release, or the first `feat!:` on 0.x, is 1.0.0. Going to 1.0.0 is a deliberate `Release-As: 1.0.0` commit.
+8.1 Every repo releases with release-please, by calling the shared `release-please.yml` of px-workflows-public (pinned by full commit SHA; the action's version is set there, never in the caller), using `release-please-config.json` and `.release-please-manifest.json`, with `include-component-in-tag: false` so tags are `vX.Y.Z`. It keeps a release PR open with the version bump and CHANGELOG; merging it tags, creates the GitHub release and triggers publishing. Only `feat`, `fix`, `perf`, `revert` and breaking changes produce a release; `docs`, `chore`, `ci` and the rest don't. New repos start with `"initial-version": "0.1.0"` and `"bump-minor-pre-major": true` in `release-please-config.json`; without them the first release, or the first `feat!:` on 0.x, is 1.0.0. Going to 1.0.0 is a deliberate `Release-As: 1.0.0` commit.
 
 8.2 Never bump versions, edit `CHANGELOG.md`, push tags or create GitHub releases by hand. To force a version, put `Release-As: x.y.z` in a commit body.
 
-8.3 Template repos never release: their release-please job carries `if: ${{ !github.event.repository.is_template }}`, and they keep an empty manifest (`{}`), `version.txt` at `0.0.0` and no `CHANGELOG.md`, so new repos start clean.
+8.3 Template repos never release: their release-please job carries `if: ${{ !github.event.repository.is_template }}`, and they keep an empty manifest (`{}`), `version.txt` at `0.0.0` and no `CHANGELOG.md`, so new repos start clean. They are the only exception to 8.1: the organization's `.github` repo and starter apps that are not GitHub template repos release like any other repo.
 
 8.4 release-please authenticates with the org's GitHub App installation token (`actions/create-github-app-token`), never `GITHUB_TOKEN` or a personal token. Its `release-please--**` branches are the only ones it may force-push; never force-push them by hand.
 

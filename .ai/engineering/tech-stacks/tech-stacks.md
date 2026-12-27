@@ -67,7 +67,7 @@ px-managed: true
 
 7.3 A repo with no `stack-*` topics gets only this index. Repos without application code (infrastructure, context) need none.
 
-7.4 Shared stack files hold rules common to several stacks and have no topic of their own: the sync adds them when the repo declares one of those stacks. `ios-signing.md` comes with `stack-flutter` or `stack-swift-ios`.
+7.4 Shared stack files hold rules common to several stacks and have no topic of their own: the sync adds them when the repo declares one of those stacks. `ios-signing.md` comes with `stack-flutter` or `stack-swift-ios`; `jvm.md` comes with `stack-flutter` or `stack-kotlin-android`.
 
 ## 8. Adding a stack
 
