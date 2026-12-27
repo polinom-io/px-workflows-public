@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/polinom-io/px-workflows-public/compare/v0.26.1...v0.27.0) (2026-12-27)
+
+
+### Features
+
+* **repo-checks:** add ios signing and lint script inputs ([#123](https://github.com/polinom-io/px-workflows-public/issues/123)) ([e9ffb55](https://github.com/polinom-io/px-workflows-public/commit/e9ffb55929ca64c0b7e2751bfc231a46ca49e6f3))
+
 ## [0.26.1](https://github.com/polinom-io/px-workflows-public/compare/v0.26.0...v0.26.1) (2026-12-26)
 
 
