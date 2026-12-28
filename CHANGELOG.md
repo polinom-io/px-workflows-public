@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/polinom-io/px-workflows-public/compare/v0.27.0...v0.28.0) (2026-12-28)
+
+
+### Features
+
+* **repo-checks:** allow running on ubuntu-slim ([#126](https://github.com/polinom-io/px-workflows-public/issues/126)) ([37e3393](https://github.com/polinom-io/px-workflows-public/commit/37e3393b9244d4396737d6389871b20a68e0c092))
+
 ## [0.27.0](https://github.com/polinom-io/px-workflows-public/compare/v0.26.1...v0.27.0) (2026-12-27)
 
 
