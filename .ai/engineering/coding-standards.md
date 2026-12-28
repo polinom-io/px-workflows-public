@@ -56,4 +56,4 @@ px-managed: true
 
 8.2 Node only in repos whose product already uses it, for that repo's own tooling; never for a hook or script shared between repos.
 
-8.3 Existing scripts move to the language 8.1 gives them when they are changed for another reason. A rewrite made only to save CI needs a measurement first: a job that already runs under a minute costs the same after it (`engineering.md` 9.11).
+8.3 Existing scripts move to the language 8.1 gives them when they are changed for another reason. A rewrite made only to save CI needs a measurement first: a job that already runs under a minute costs the same after it (`development-workflow.md` 9.11).

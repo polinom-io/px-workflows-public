@@ -12,7 +12,7 @@ px-managed: true
 
 2.1 **Signed commits:** every commit is signed (`main` and feature branches both require it). Never disable signing or use `--no-gpg-sign`.
 
-2.2 **Tokens:** never create or request a classic PAT. Use fine-grained tokens scoped to one repo, 90 days at most. Point to where a token lives; never copy it. Tokens a human must create go through a setup script (`engineering.md` → Human setup steps).
+2.2 **Tokens:** never create or request a classic PAT. Use fine-grained tokens scoped to one repo, 90 days at most. Point to where a token lives; never copy it. Tokens a human must create go through a setup script (`development-workflow.md` → Human setup steps).
 
 2.3 **Cloud:** deploy through GitHub Actions OIDC, never long-lived access keys. Agents get no production credentials.
 
