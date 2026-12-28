@@ -31,3 +31,13 @@ px-managed: true
 4.1 A PR that adds, renames or removes a section updates the index in the same change, and you check that every link opens its section.
 
 4.2 Existing documents get their index when next changed. Generated files (`CHANGELOG.md`) and dated decision records never get one.
+
+## 5. Links
+
+5.1 In a roadmap, and in any document you deliver (repo file, Drive, artifact or temporary file), every issue, PR, file or document you cite is a link, in tables too: `[#12](https://github.com/<org>/<repo>/issues/12)`. GitHub turns a bare `#12` into a link in issues, PRs and comments, but not in files.
+
+5.2 Issues, PRs and other repos: full URL, and the repo in the text when it is not the document's own (`[<repo>#12](…)`; in a roadmap's `Tracking:`, `[<org>/<repo>#12](…)`). Files of the same repo: relative link. In a document that lives outside the repo, use the full URL for files too.
+
+5.3 A public document never links to or names a private repo, issue or document (`global.md` 2.6): leave the reference out.
+
+5.4 Existing documents get their links when next changed. Generated files and dated decision records stay as they are.

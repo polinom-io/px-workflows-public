@@ -2,7 +2,7 @@
 px-visibility: public
 px-managed: true
 ---
-# Engineering standards
+# Development workflow
 
 ## 1. Repository Structure
 
@@ -21,7 +21,7 @@ px-managed: true
 
 1.3 `.gitignore` = the template's generic part + one block per declared `stack-*` topic, pasted from the template's `gitignore/<stack>.gitignore` above the secrets block, which stays last. No `!` lines, except in the secrets block a re-include ending in `.example`, placed right after the pattern it overrides (`.env.*` then `!.env.example`; `*.tfvars` then `!*.tfvars.example`). Never one `!*.example` at the end: patterns added later would win. Existing repos add their block when next touched.
 
-1.4 Load `.ai/` context lazily. CLAUDE.md @-imports only `.ai/global.md`, `.ai/engineering/engineering.md` (commit, signing and branch rules apply to almost every session) and, in private repos, `.ai/data-and-security.md`. AGENTS.md lists the other `.ai/` files, each with a "read when" trigger, and you read a file when its trigger applies:
+1.4 Load `.ai/` context lazily. CLAUDE.md @-imports only `.ai/global.md`, `.ai/engineering/development-workflow.md` (commit, signing and branch rules apply to almost every session) and, in private repos, `.ai/data-and-security.md`. AGENTS.md lists the other `.ai/` files, each with a "read when" trigger, and you read a file when its trigger applies:
 
 | # | File in `.ai/` | Repos | Read it |
 | --- | --- | --- | --- |
@@ -125,6 +125,12 @@ px-managed: true
 
 4.16 A PR without conflicts whose required check is missing because it was renamed on `main`, or fails only because of a defect already fixed on `main`: its owner closes and reopens it, and never merges `main` into it. For a failure, first confirm in the log that it is the only one and that the fix is on `main`, and name the PR with the fix in a comment; never do this to retry an unexplained failure. The new run uses the merge commit GitHub had before the reopen, so check its `main` parent first (`gh api repos/<owner>/<repo>/commits/refs/pull/<N>/merge --jq '.parents[0].sha'`): if it is older than the change, the first reopen only rebuilds it and a second one gets the fresh run. Never reopen a third time: ask the human. Never close a bot's PR for this: merge it as it is or wait for the bot's next run.
 
+4.17 Local `main` is updated when a session starts and after `/clear`, never in the middle of the work. On company laptops a SessionStart hook does it, only by fast-forward and only when the folder is on `main` with no uncommitted changes or local commits. If it reports that `main` was not updated, tell the user why; if it reports that the agent rules changed, ask for a `/clear` before any other work. Where the hook doesn't run, do the same by hand: `git pull --ff-only`.
+
+4.18 Start every branch and worktree from a fresh `origin/main`, never from local `main`: `git fetch origin && git worktree add <path> -b <type>/<slug> origin/main`.
+
+4.19 When you learn that your PR merged, remove its worktree (4.6) and update `main` by fast-forward if no other session uses that folder. If the update brings a new context release and this session still has PRs to open, open them first: afterwards the PR check refuses them (`ai-agents.md` 10.10).
+
 ## 5. Claude Code in IDEs
 
 5.1 Claude Code runs in the terminal and inside the IDEs Polinom.io uses: Xcode (iOS), Android Studio (Android), Visual Studio Code and Antigravity (web, Node, Flutter). The rules of this file, the data rules and each repo's AGENTS.md apply the same in every one.
@@ -195,7 +201,7 @@ px-managed: true
 
 8.2 Never bump versions, edit `CHANGELOG.md`, push tags or create GitHub releases by hand. To force a version, put `Release-As: x.y.z` in a commit body.
 
-8.3 Template repos never release: their release-please job carries `if: ${{ !github.event.repository.is_template }}`, and they keep an empty manifest (`{}`), `version.txt` at `0.0.0` and no `CHANGELOG.md`, so new repos start clean. They are the only exception to 8.1: the organization's `.github` repo and starter apps that are not GitHub template repos release like any other repo.
+8.3 Template repos release like any other repo, but keep their own version apart, so new repos start clean. Their root files never change: manifest `{}`, `version.txt` at `0.0.0`, no `CHANGELOG.md`. The template's version lives in `.template-release/` (`config.json`, `manifest.json`, `version.txt`), with `"version-file": ".template-release/version.txt"` and `"skip-changelog": true`: the notes are in its GitHub releases. Its `release.yml` passes `config-file` and `manifest-file` to the shared workflow, choosing the `.template-release/` files when `github.event.repository.is_template` is true and the root files when not. A repo created from the template therefore uses its root files from the first run; it deletes `.template-release/`, which has no effect there.
 
 8.4 release-please authenticates with the org's GitHub App installation token (`actions/create-github-app-token`), never `GITHUB_TOKEN` or a personal token. Its `release-please--**` branches are the only ones it may force-push; never force-push them by hand.
 
@@ -209,7 +215,7 @@ px-managed: true
 
 8.9 Legacy: `@polinom.io/*` on npmjs.org is frozen. When one of those packages next changes, republish it as `@polinom-io/<name>` on GitHub Packages and `npm deprecate` the old one.
 
-8.10 Exception to 8.1: the org's `.github` repo doesn't release (no release-please, tags or `CHANGELOG.md`). GitHub always applies its community health files, PR template and workflow templates from `main`, and nothing pins it to a version. Its PRs still follow section 2.
+8.10 Withdrawn (2026-12-27): the org's `.github` repo releases like any other repo (8.3).
 
 8.11 Exception to 8.1: a repo that deploys only on a release (8.6) may make `build` commits produce a patch release, so dependency and build-tooling changes reach production without waiting for an unrelated `feat` or `fix`. List `build` as a visible section in `changelog-sections` of `release-please-config.json` (`{ "type": "build", "section": "Build and Dependencies" }`) and keep the other non-releasing types `"hidden": true`. Other repos keep 8.1; there, a dependency change that must ship is a `fix(deps):`.
 
@@ -233,11 +239,17 @@ px-managed: true
 
 9.9 Local pre-push hook: every repo keeps a `pre-push` hook in `.githooks/`, enabled with `git config core.hooksPath .githooks` by the repo's setup step, that runs the repo's single lint entry point (`scripts/lint.sh` or the stack's lint target), the same one CI calls, with tool versions pinned to CI's (changed files when the tool supports it, under about 30 seconds; no tests or builds). It saves runner time and never replaces a required check: CI stays the gate, and `--no-verify` is only for a push the owner asks for.
 
-9.10 Jobs that run the repo's scripts pin the runner image (for example `ubuntu-26.04`), never `ubuntu-latest`, which moves silently to a new bash and shellcheck; the repo states in its README which runner runs its scripts.
+9.10 Jobs that run the repo's scripts pin the runner image (for example `ubuntu-26.04`) or use `ubuntu-slim` under 9.10.3 and 9.10.5, never `ubuntu-latest`, which moves silently to a new bash and shellcheck; the repo states in its README which runner runs its scripts.
 
 9.10.1 Review the pinned runner image every 6 months, as part of the quarterly roadmap review (13.6), and on any GitHub deprecation notice. Move to a new LTS image 2 to 4 months after it is generally available, with CI as the test. Keep the image name in the shared reusable workflows where possible, so the change lands there first and callers only bump the workflow version.
 
-9.10.2 `ubuntu-slim` is fine for jobs that run only pinned tools (scanners, linters, checks of the PR itself) and never the repo's or the caller's scripts; it saves a full runner. Jobs that run scripts keep the pinned image of 9.10.
+9.10.2 `ubuntu-slim` costs a third per minute, but it is a container on a shared VM, its Ubuntu version can't be pinned and a job ends at 15 minutes. Choose by what the job can reach:
+
+9.10.3 Use it for short jobs, the repo's scripts included, when the job has no secret and only read permissions, pins the version of every tool its result depends on, and prints those versions in the log. If a job takes so much longer there that it costs the same, keep the pinned image.
+
+9.10.4 A job with a secret, a key, a cloud credential or a write permission (`id-token: write` included) uses the pinned image of 9.10, a VM of its own: sync, deploy, signing, Terraform with credentials.
+
+9.10.5 Exception to 9.10.4: a job whose every step is an action pinned by full commit SHA, with no `run:` step and no repo script, may use `ubuntu-slim` even with a key, such as the shared release-please workflow. Its code is fixed by the SHA, so the image matters little.
 
 9.11 CI cost: GitHub bills private-repo minutes per job, each rounded up to the minute, with Windows at 2× and macOS at 10×; public repos run free but share the org's concurrent-job limit. Every new or changed workflow follows 9.11.N. The shared workflows apply these rules first, so callers inherit them by bumping the pinned version.
 
@@ -283,9 +295,9 @@ px-managed: true
 
 13.1 Every repo has a `ROADMAP.md` at its root with its planned initiatives, pilots and ideas. Org-wide or cross-repo items go in the `ROADMAP.md` of the shared AI context repository.
 
-13.2 Item format: `## N. Title`, then a line `Status: <status>. Tracking: #<issue>.`, adding only the fields that apply: `Priority:` (high, medium, low), `Owner:` (a role), `Depends on:` (items or issues), `Delegated to:` (repo and item), `Source:` (link and read date). Then numbered `N.k` and `N.k.j` steps: scope, steps, guardrails, decision point. Items are only added at the end and never renumbered (global rule 2.8).
+13.2 Item format: `## N. Title`, then a line `Status: <status>. Tracking: [#<issue>](<url>).`, adding only the fields that apply: `Priority:` (high, medium, low), `Owner:` (a role), `Depends on:` (items or issues), `Delegated to:` (repo and item), `Source:` (link and read date). Then numbered `N.k` and `N.k.j` steps: scope, steps, guardrails, decision point. Items are only added at the end and never renumbered (global rule 2.8).
 
-13.3 Status is one of: `idea` (nobody has decided to do it), `planned` (the owner decided; no work done), `active` (work under way), `on-hold` (work done, then we chose to stop: give the date, what is done and what it waits for), `done` (date and link to the result), `dropped` (date and reason). Update it when the item starts, stops, ends or is dropped. An old `proposed` reads as `planned` if the owner decided it and as `idea` if not; correct it when you next edit the item. The list is closed: a status is added, renamed or removed only by a PR to the shared AI context repository that changes this rule, its check script and the labels together, never by creating a label or writing a new word in a `ROADMAP.md`.
+13.3 Status is one of: `idea` (nobody has decided to do it), `planned` (the owner decided; no work done), `active` (work under way), `on-hold` (started, but nobody works on it now: give the date, what is done and what it waits for, such as a decision, a date or a free slot under 13.12.2), `done` (date and link to the result), `dropped` (date and reason). Update it when the item starts, stops, ends or is dropped. An old `proposed` reads as `planned` if the owner decided it and as `idea` if not; correct it when you next edit the item. The list is closed: a status is added, renamed or removed only by a PR to the shared AI context repository that changes this rule, its check script and the labels together, never by creating a label or writing a new word in a `ROADMAP.md`.
 
 13.4 Capture: when the user voices a new request or idea that is not done in the current task, ask in one line whether to add it to the roadmap. Add it only on a yes, as an `idea` item with one line of scope, in the current PR or in a `docs: add roadmap item` PR. No answer means it is not recorded.
 
@@ -299,4 +311,24 @@ px-managed: true
 
 13.9 Roadmap and labels must match. The tracking issue of a `planned`, `active` or `on-hold` item is open with the labels `roadmap` and `status: <status>`; `done` closes it as completed and `dropped` as not planned; an `idea` has no `status:` label. A PR that changes a status changes the label in the same session and is not ready to merge until both match: run the shared AI context repository's `scripts/check-roadmap-labels.py` from the repo root and put its result in the test plan. When they differ, `ROADMAP.md` wins. The organization's roadmap Project shows these issues with one view per label; never edit its Status field.
 
-13.10 Blocked is not a status. When we want to go on with a `planned` or `active` item but someone must act first, keep its status, add the label `blocked` to its tracking issue and add a line of its own below the status line: `Blocked by: <action>, <who>, <YYYY-MM-DD>.`, with a role as who and the day it got blocked as the date. Remove both when the action is done. The check of 13.9 fails when only one of them is there. An issue outside the roadmap can carry the label too, with the same line in a comment; no check covers that one. If we chose to stop, the item is `on-hold` and never `blocked`. Waiting for a date or for work already under way is a dependency (section 0.3 of the roadmap), not a block.
+13.10 Blocked is not a status. When we want to go on with a `planned` or `active` item but someone must act first, keep its status, add the label `blocked` to its tracking issue and add a line of its own below the status line: `Blocked by: <action>, <who>, <YYYY-MM-DD>.`, with a role as who and the day it got blocked as the date. Remove both when the action is done. The check of 13.9 fails when only one of them is there. An issue outside the roadmap can carry the label too, with the same line in a comment; no check covers that one. If nobody works on it now, the item is `on-hold` and never `blocked`. Waiting for a date or for work already under way is a dependency (section 0.3 of the roadmap), not a block.
+
+13.11 Repos that use AI-DLC keep its files as the source of truth, and the roadmap connects to them at one point, the intent:
+
+13.11.1 Each intent has one issue, labelled `aidlc-intent`, created by the repo's AI-DLC issue sync, never by hand. The sync gives it an assignee when it creates it (6.5). When the intent is done the sync only says so in a comment; a person closes the issue with the PR that moves the roadmap item to `done` (13.9). The issues of its stages, approvals, units and bolts are its sub-issues.
+
+13.11.2 The roadmap item's `Tracking:` names the intent issue, and only that issue carries `roadmap`, `priority:` and `status:`. The other synced issues inherit from it: never label them by hand, and never use one as the tracking issue.
+
+13.11.3 The sync never removes a label and never sets `roadmap`, `priority:`, `status:` or `blocked`: people change them as 13.9 and 13.10 say. Progress comments go on the intent issue.
+
+13.11.4 When an AI-DLC flow and a rule of this section conflict, stop and propose the change to the rule or to the sync. Don't work around it with extra issues or labels.
+
+13.12 Priority and focus. Every open issue without a parent, in the roadmap or not, has one `priority:` label (`high`, `medium` or `low`) and one `status:` label; the tracking issue of an `idea` has only the priority. A sub-issue takes both from its parent unless it has its own. A permanent tracker, which only collects unrelated follow-ups, has neither, and its sub-issues have their own.
+
+13.12.1 At most 5 open issues in the organization have `priority: high`. To raise one, lower another.
+
+13.12.2 At most 5 are `status: active`. Two kinds don't count: issues with `blocked`, and AI-DLC intents (13.11), at most one active per repo. A started issue without a slot is `on-hold`, waiting for a free slot. Worktrees have their own limit (4.6): they count PRs in progress, not initiatives.
+
+13.12.3 Choose the next task in this order: what is `active` and not `blocked`, then the oldest `high` that is not `blocked`. Before making an issue `active`, count the ones that are; if there is no slot, ask the user which one stops.
+
+13.12.4 Weekly review: a `high` issue with no progress comment in 14 days is taken, lowered or closed.
