@@ -69,6 +69,22 @@ jobs:
       ios-signing-directory: ../../ios-signing/flutter-ok
       lint-script: test -f doc.md && shellcheck --version && zsh --version
 
+  t-slim:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/repo-checks.yml
+    with:
+      skip-release-pr: false   # tests run on release PRs too
+      working-directory: test/fixtures/repo-checks/valid
+      enforce: false
+      runner: ubuntu-slim
+      gitignore: true
+      numbering-files: "*.md"
+      lockfiles: true
+      ios-signing: true
+      ios-signing-directory: ../../ios-signing/flutter-ok
+      lint-script: test -f doc.md && shellcheck --version && zsh --version
+
   t-all-fail:
     permissions:
       contents: read
@@ -134,7 +150,7 @@ jobs:
       enforce: false
 
   assert:
-    needs: [script, t-valid, t-all-fail, t-first-fails, t-one-check, t-lint-fails, t-none]
+    needs: [script, t-valid, t-slim, t-all-fail, t-first-fails, t-one-check, t-lint-fails, t-none]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -144,6 +160,7 @@ jobs:
         env:
           JOBS: ${{ join(needs.*.result, ' ') }}
           VALID: ${{ needs.t-valid.outputs.result }} ${{ needs.t-valid.outputs.gitignore }} ${{ needs.t-valid.outputs.numbering }} ${{ needs.t-valid.outputs.lockfiles }} ${{ needs.t-valid.outputs.ios-signing }} ${{ needs.t-valid.outputs.lint }}
+          SLIM: ${{ needs.t-slim.outputs.result }} ${{ needs.t-slim.outputs.gitignore }} ${{ needs.t-slim.outputs.numbering }} ${{ needs.t-slim.outputs.lockfiles }} ${{ needs.t-slim.outputs.ios-signing }} ${{ needs.t-slim.outputs.lint }}
           ALL_FAIL: ${{ needs.t-all-fail.outputs.result }} ${{ needs.t-all-fail.outputs.gitignore }} ${{ needs.t-all-fail.outputs.numbering }} ${{ needs.t-all-fail.outputs.lockfiles }} ${{ needs.t-all-fail.outputs.ios-signing }} ${{ needs.t-all-fail.outputs.lint }}
           FIRST_FAILS: ${{ needs.t-first-fails.outputs.result }} ${{ needs.t-first-fails.outputs.gitignore }} ${{ needs.t-first-fails.outputs.numbering }} ${{ needs.t-first-fails.outputs.lockfiles }} ${{ needs.t-first-fails.outputs.ios-signing }} ${{ needs.t-first-fails.outputs.lint }}
           ONE_CHECK: ${{ needs.t-one-check.outputs.result }} ${{ needs.t-one-check.outputs.gitignore }} ${{ needs.t-one-check.outputs.numbering }} ${{ needs.t-one-check.outputs.lockfiles }} ${{ needs.t-one-check.outputs.ios-signing }} ${{ needs.t-one-check.outputs.lint }}
@@ -153,8 +170,9 @@ jobs:
           fail=0
           check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "::error::$1: expected '$3', got '$2'"; fail=1; fi; }
           # Order: result gitignore numbering lockfiles ios-signing lint
-          check "all jobs succeed" "$JOBS" "success success success success success success success"
+          check "all jobs succeed" "$JOBS" "success success success success success success success success"
           check "valid: all pass" "$VALID" "pass pass pass pass pass pass"
+          check "ubuntu-slim: all pass" "$SLIM" "pass pass pass pass pass pass"
           check "several failing at once are all reported" "$ALL_FAIL" "fail fail fail fail fail fail"
           check "the others run after the first fails, and lint cannot change it" "$FIRST_FAILS" "fail fail pass pass off pass"
           check "only the enabled check runs" "$ONE_CHECK" "pass off pass off off off"

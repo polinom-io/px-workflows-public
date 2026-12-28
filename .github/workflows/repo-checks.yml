@@ -115,7 +115,11 @@ on:
         type: number
         default: 3
       runner:
-        description: Runner label. Pin an image version, never -latest or -slim; default ubuntu-24.04 (bash 5.2, the shell floor); it has jq and yq
+        description: >-
+          Runner label. Default ubuntu-24.04 (bash 5.2, the shell floor; it has jq
+          and yq). Never -latest. ubuntu-slim costs about a third, but its tools
+          are not pinned and its jobs end at 15 minutes: opt in for short checks,
+          and with lint-script only if the script runs the same there
         type: string
         default: ubuntu-24.04
       enforce:
@@ -166,6 +170,15 @@ jobs:
         id: checkout
         with:
           persist-credentials: false
+
+      # The image's tools decide the results, and ubuntu-slim is not pinned.
+      - name: Print tool versions
+        run: |
+          bash --version | head -n 1
+          git --version
+          jq --version
+          yq --version
+          python3 --version
 
       # Each check runs after a failed one, but not without a checkout.
       - name: Check .gitignore order
