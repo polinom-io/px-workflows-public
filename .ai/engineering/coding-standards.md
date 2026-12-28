@@ -26,7 +26,15 @@ px-managed: true
 
 3.4 Every repo with a lockfile keeps a `.lockfiles.json` manifest at its root, valid against `schemas/lockfiles.schema.json` in px-workflows-public: one unit per lockfile, with its root, package manager, frozen install command and Dependabot update; manifests that need no lockfile (fixtures, examples) go in `ignore`. CI calls px-workflows-public `lockfiles-check.yml`, pinned by full SHA, so a manifest without its lockfile, a lockfile without its unit or a missing Dependabot entry fails the PR. A PR that adds, moves or removes a package fixes the manifest in the same PR.
 
-3.5 Shell scripts run with one pinned bash `major.minor` per repo, stored in a root `.bash-version`; every script sources the repo's guard right after `set -euo pipefail`, which exits 2 with a clear message when the running bash differs (macOS `/bin/bash` is 3.2). Bootstrap scripts that run before that bash exists are exempt and listed in the repo's test that checks every script has the guard.
+3.5 Every versioned shell script is bash and runs on bash 5.2 or newer, the minimum for the whole company. zsh is only for interactive use, never for a script.
+
+3.5.1 Scripts start with `#!/usr/bin/env bash` and `set -euo pipefail`, then source the repo's guard, which exits 2 with a clear message when the running bash is older than the version in the root `.bash-version`. A newer bash passes, so nobody updates a bash that already meets the minimum. Don't use syntax or options newer than the minimum.
+
+3.5.2 Only the laptop setup script may start on the bash 3.2 that macOS ships (`/bin/bash`): when no bash meets the minimum, it installs the current one with Homebrew, then runs itself again with it. That first part uses only bash 3.2 syntax. It is the one script without the guard at the top, listed as exempt in the repo's test that checks every script has it.
+
+3.5.3 CI jobs that run the repo's bash scripts use an image that meets the minimum: `ubuntu-slim` and `ubuntu-24.04` have 5.2, `ubuntu-26.04` has 5.3. At least one job that runs them on pull requests uses an image with 5.2, so CI catches newer syntax. Which image fits each job: `ci-cd.md` 9.10.
+
+3.5.4 The minimum is the bash of `ubuntu-slim`, the cheapest runner. When that image moves to a newer bash, raise the minimum here first, then in every `.bash-version`.
 
 ## 4. Input and data
 
@@ -56,4 +64,4 @@ px-managed: true
 
 8.2 Node only in repos whose product already uses it, for that repo's own tooling; never for a hook or script shared between repos.
 
-8.3 Existing scripts move to the language 8.1 gives them when they are changed for another reason. A rewrite made only to save CI needs a measurement first: a job that already runs under a minute costs the same after it (`development-workflow.md` 9.11).
+8.3 Existing scripts move to the language 8.1 gives them when they are changed for another reason. A rewrite made only to save CI needs a measurement first: a job that already runs under a minute costs the same after it (`ci-cd.md` 9.11).

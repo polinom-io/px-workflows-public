@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 px-managed: true
-px-ai-context: 4.0.0
+px-ai-context: 5.0.0
 ---
 # Polinom.io — global defaults
 
@@ -30,3 +30,5 @@ px-ai-context: 4.0.0
 2.9 **Language:** code, commits, docs and context files in English. Customer-facing text in the customer's language (usually Spanish, Chile). Dates in files as YYYY-MM-DD.
 
 2.10 **Brand:** always write "Polinom.io", never "Polinom". Short form: "px".
+
+2.11 **Numbered replies:** in chat replies, number sections (`1`, `2`) and their items as `x.y` (`1.1`, `2.1`). Numbering starts at 1 in each reply and never repeats inside it. When the user still has to answer or do something, end with one section that lists all of it, including what earlier replies left open, so no action is lost.
