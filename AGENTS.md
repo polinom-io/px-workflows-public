@@ -43,6 +43,7 @@ Polinom.io rules are synced into `.ai/` and edited centrally, not here. Load the
 - Superseded runs: every workflow here triggered by `pull_request` has the `concurrency` block of the README "CI gate" section (cancel only on `synchronize`, so a cancelled run is never on the current head; never on main, tags or schedules).
 - Secrets are declared explicitly under `workflow_call.secrets`; callers never use `secrets: inherit`.
 - Shell floor: inline `run:` steps and scripts must work on bash 5.2 (`ubuntu-24.04`), and their tests run on `ubuntu-24.04`, not only locally or on a newer image (`ubuntu-26.04` has bash 5.3). This repo has no local-only scripts; every `test/**` script also runs in CI on `ubuntu-24.04`.
+- Bash: scripts in `test/**` and `scripts/` need at least the bash in `.bash-version` (5.2): each sources `scripts/require-bash.sh` after its `set` line (`test/require-bash/run.sh` checks it, job `bash-guard` in `ci.yml`).
 - Shellcheck: `lint.yml` runs actionlint with a pinned shellcheck release binary (`SHELLCHECK_VERSION`, sha256-verified, printed in the log), not the runner's. Use the same version locally so both report the same findings; bump it by hand like actionlint.
 
 <!-- px-ai-index:start. Managed by the Polinom.io context sync from each file's trigger; don't edit inside. -->

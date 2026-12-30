@@ -5,6 +5,7 @@
 # as the PR author and a GitHub App as the sender of the event (a human push or
 # edit runs every check). gate.yml accepts the skips under the same condition.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 
 cd "$(dirname "$0")/../.."
 condition="startsWith(github.head_ref, 'release-please--') && github.event.pull_request.user.type == 'Bot' && github.event.sender.type == 'Bot'"

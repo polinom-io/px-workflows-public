@@ -3,6 +3,7 @@
 # (extracted by its id) against synthetic commit lists, in place of the compare
 # API response. Logins are synthetic; the admin one is given only as its sha256.
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 step="$tmp/step.py"

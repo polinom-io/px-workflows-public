@@ -3,6 +3,7 @@
 # a temporary git repo made from each synthetic fixture under
 # test/fixtures/ios-signing/, since the rules read tracked files only.
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 fixtures="$repo_root/test/fixtures/ios-signing"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

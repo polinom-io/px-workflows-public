@@ -5,6 +5,7 @@
 # VALIDATE is the schema validator command (CI pins check-jsonschema); set
 # VALIDATE=skip to check the jq side only.
 set -uo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)

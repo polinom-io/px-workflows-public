@@ -3,6 +3,7 @@
 # that answers the GitHub API from fixed JSON per scenario (no network), and
 # checks the tested output and that the script never fails.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)

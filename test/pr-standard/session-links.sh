@@ -3,6 +3,7 @@
 # (extracted by its id) against synthetic bodies and commit lists, in place of
 # the event and the compare API response. Usage: session-links.sh [workflow file]
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 workflow="${1:-$repo_root/.github/workflows/pr-standard.yml}"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

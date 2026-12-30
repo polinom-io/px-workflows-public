@@ -3,6 +3,7 @@
 # change per case and checks the exit code and the expected problem line.
 # Needs bash 4+, jq and yq v4 (as on the ubuntu-24.04 runner).
 set -uo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)

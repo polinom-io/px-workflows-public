@@ -4,6 +4,7 @@
 # tools/mermaid installed (pnpm install --frozen-lockfile --ignore-scripts) and a
 # Chrome on PATH, or CHROME_PATH set to a browser binary (for example on macOS).
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 fixtures="$repo_root/test/fixtures/mermaid-check"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

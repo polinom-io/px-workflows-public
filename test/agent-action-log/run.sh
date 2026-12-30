@@ -3,6 +3,7 @@
 # test/fixtures/agent-action-log/valid-*.json must pass, invalid-*.json must fail.
 # VALIDATE is the check-jsonschema binary (CI installs it from test/lockfiles/uv.lock).
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 schema="$repo_root/schemas/agent-action-log.schema.json"
 dir="$repo_root/test/fixtures/agent-action-log"
