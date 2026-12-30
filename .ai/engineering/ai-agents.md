@@ -22,7 +22,7 @@ px-managed: true
 
 ## 3. Where each type runs
 
-3.1 Build agents use cloud models through approved accounts with a data processing agreement. Local models only for mechanical tasks with L1 or L2 data; review their output before use (`ai-delegation.md` 5.1).
+3.1 Build agents use cloud models through approved accounts with a data processing agreement. Local models only for mechanical tasks with L1 or L2 data, or L3 when the client's contract allows it (`data-protection.md` 2.1); review their output before use (`ai-delegation.md` 5.1).
 
 3.2 Operations agents that only change repos run in GitHub Actions with an ephemeral OIDC identity and per-job permissions. Agents that deploy or touch infrastructure run in the AWS NonProd account; production stays out of reach until the agent earns level 4b (section 6).
 
@@ -46,7 +46,7 @@ px-managed: true
 
 ## 6. Autonomy
 
-6.1 Before acting, find your autonomy level: the level declared for the agent in the repo, capped by the lowest `px-autonomy-max` among the context files you loaded. No level declared means level 1.
+6.1 Before acting, find your autonomy level: the level declared for the agent in the repo, capped by the lowest `px-autonomy-max` among the context files whose rules the task applies or changes. A file that is only loaded doesn't lower it; when you can't tell whether a file applies, count it. No level declared means level 1.
 
 6.2 Levels: 1 prompting, the human runs each step; 2 approved flow, a human approves each output before it is used; 3 agentic flow, you chain steps and a human approves critical points; 4a autonomous in sandbox; 4b autonomous in production, earned per change severity, never granted by default. They map to AWS Agentic AI Security Scoping Matrix scopes 1–4 and to the user roles of Feng, McDonald and Zhang (2025): operator, collaborator, consultant, approver.
 

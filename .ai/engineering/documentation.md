@@ -41,3 +41,26 @@ px-managed: true
 5.3 A public document never links to or names a private repo, issue or document (`global.md` 2.6): leave the reference out.
 
 5.4 Existing documents get their links when next changed. Generated files and dated decision records stay as they are.
+
+## 6. Where each document lives in `docs/`
+
+6.1 Choose the folder by the question the document answers. Create a folder only with its first document. Every product or platform repo aims for the first two rows; the rest are optional.
+
+| Path | Answers | File name |
+| --- | --- | --- |
+| `docs/architecture.md` | How the system is today, in full; `.ai/project-overview.md` keeps only a summary and a link | One file |
+| `docs/adr/` | Why it is built that way (`architecture.md` section 10) | `NNNN-title.md` |
+| `docs/specs/` | What each part does, and how | `NNNN-title.md`, or the repo's own ids (component, service) |
+| `docs/diagrams/` | How something works, for several documents at once | `title.md` |
+| `docs/policies/` | Which controls are required | `title.md` |
+| `docs/decisions/` | What was decided, when it is not architecture: exceptions, processes, product | `YYYY-MM-DD-title.md` |
+| `docs/runbooks/` | Which steps to follow | `title.md` |
+| `docs/records/` | What we keep on record: registers, inventories | `title.md` |
+
+6.2 When a subject fits in one file, use the file instead of the folder (`docs/specs.md`, `docs/security.md`).
+
+6.3 A diagram that explains one document stays inside it. Use `docs/diagrams/` when several documents need it or it stands on its own, always as Mermaid with a short explanation.
+
+6.4 Keep existing names and ids that code, scripts or other repos use; don't rename a document only to fit the table. When you move one, update its links in the same PR.
+
+6.5 AI-DLC repos: `aidlc/` holds work in progress and the framework manages its paths, so never move or edit them to fit this rule. What stays true after an intent goes to `docs/`; its ADRs follow `architecture.md` 10.10.

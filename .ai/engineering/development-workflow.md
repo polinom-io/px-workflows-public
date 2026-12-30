@@ -112,13 +112,15 @@ The one-time laptop setup (7.2 and 7.3.1) moved to `setup.md` with the same numb
 
 7.4 Agents never sign with someone else's key or disable signing (`--no-gpg-sign`, `commit.gpgsign=false`). If signing fails, stop and ask.
 
-7.5 If a PR is blocked by unsigned commits, recreate them as signed commits on a new branch; don't force-push without asking.
+7.5 If a PR is blocked by unsigned commits, recreate them as signed commits on a new branch and open a new PR; never force-push (4.12).
 
-7.6 Private keys stay on the laptop or a hardware key, never in a repo, secret store or prompt. Lost or leaked key: revoke it on GitHub and generate a new one.
+7.6 People sign with a GPG key used only for signing (`setup.md` 7.2). The private key never leaves the laptop: not in a repo, secret store, prompt, CI job or cloud session. Lost or leaked key: revoke it on GitHub and generate a new one.
 
 7.7 Code is committed, pushed and proposed in PRs only with the developer's own GitHub account, never with an org-admin or shared admin account, even when that account is logged in. Before committing, check `gh api user --jq .login` and `git config user.email`; if either is the admin account, stop and ask. The admin account only reviews, approves and merges PRs opened by someone else, and administers: it never opens a PR, never uses "Update branch" (which commits as that account) and never merges a PR it opened.
 
 7.8 Daily `gh` tokens never carry the `workflow` scope, and agent tokens never get it or ask for it. `gh auth login` adds it by default: run `gh auth refresh -h github.com --remove-scopes workflow` right after. A push that changes `.github/workflows/` is made by the developer's own account: `gh auth refresh -h github.com -s workflow`, push, then remove the scope at once. Agents stop and ask the developer for that push.
+
+7.9 A cloud agent session pushes only if GitHub shows its commits as Verified, tested once per harness. Until that test passes it hands over a diff, and a local session reviews, commits and signs it.
 
 ## 8. Releases
 
