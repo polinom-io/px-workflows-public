@@ -62,7 +62,7 @@ Read on demand, when the trigger applies:
 6. `.ai/glossary.md`: before translating or writing Spanish and English text with legal, tax or product terms.
 7. `.ai/company-public.md`: before describing Polinom.io publicly.
 8. `.ai/engineering/coding-standards.md`: before writing or reviewing code in any stack (secrets, dependencies, input and logging, design tokens, lint and format).
-9. `.ai/engineering/architecture.md`: before designing or reviewing the structure of a product, API, mobile app or AI feature (AI agents: `ai-agents.md`).
+9. `.ai/engineering/architecture.md`: before designing or reviewing the structure of a product, API, mobile app or AI feature (AI agents: `ai-agents.md`), and before writing or changing an ADR.
 10. `.ai/data-protection.md`: before handling personal or client data, choosing what goes into a prompt, or automating a browser. In private repos `data-and-security.md` adds the approved tools.
 11. `.ai/engineering/security-baseline.md`: before touching auth, secrets, dependencies, CI permissions or personal data; in private repos together with `security-rules.md`.
 12. `.ai/brand.md`: before customer-facing text, documents or visual design; in private repos together with `brand-internal.md`.

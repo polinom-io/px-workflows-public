@@ -16,7 +16,7 @@ Items keep the numbers they had in `development-workflow.md`, so a citation of t
 | 1.1.2 | `.gitignore` | Files git must not track, built as in 1.3 |
 | 1.1.3 | `CODEOWNERS` | Who must review each path |
 | 1.1.4 | `.ai/` | Context for agents: the synced files (1.4) and the two below |
-| 1.1.5 | `.ai/project-overview.md` | Repo-owned, not synced: what the product does, users, architecture |
+| 1.1.5 | `.ai/project-overview.md` | Repo-owned, not synced: what the product does, users, and a short architecture summary that links to `docs/architecture.md` when it exists |
 | 1.1.6 | `.ai/business-rules.md` | Repo-owned, not synced: domain rules the code must keep |
 
 1.2 Community health files (`SECURITY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, issue and PR templates) come from the org `.github` repo, which GitHub applies to every repo without its own. Templates don't copy them; a repo adds its own only when it needs a different policy.
@@ -41,7 +41,7 @@ Items keep the numbers they had in `development-workflow.md`, so a citation of t
 | 1.4.12 | `company-internal.md` | private | before invoices, contracts or account questions. |
 | 1.4.13 | `company-public.md` | public | before describing Polinom.io publicly. |
 | 1.4.14 | `engineering/coding-standards.md` | all | before writing or reviewing code in any stack (secrets, dependencies, input and logging, design tokens, lint and format). |
-| 1.4.15 | `engineering/architecture.md` | all | before designing or reviewing the structure of a product, API, mobile app or AI feature (AI agents: `ai-agents.md`). |
+| 1.4.15 | `engineering/architecture.md` | all | before designing or reviewing the structure of a product, API, mobile app or AI feature (AI agents: `ai-agents.md`), and before writing or changing an ADR. |
 | 1.4.16 | `engineering/architecture-internal.md` | private | together with `architecture.md`, before designing anything that handles L3 or L4 data. |
 | 1.4.17 | `engineering/ai-delegation-internal.md` | private | together with `ai-delegation.md`. |
 | 1.4.18 | `engineering/testing-guidelines-internal.md` | private | together with `testing-guidelines.md`. |

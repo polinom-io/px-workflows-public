@@ -48,6 +48,8 @@ px-managed: true
 
 4.6 UX-28 Video has captions and a transcript.
 
+4.7 UX-68 Every action works with a screen reader and with the keyboard. A gesture (swipe, drag, long press) is never the only way to do something. Every screen change defines which element receives the focus.
+
 ## 5. Interaction analytics
 
 5.1 UX-30 No events before consent (web GA4, mobile Firebase Analytics; see `tech-stacks.md`).
@@ -74,9 +76,13 @@ px-managed: true
 
 7.1 UX-60 Web CI runs an automated accessibility audit; Flutter tests use `meetsGuideline`; px-ds keeps its contrast and CVD checks. Adding an audit tool is a dependency: ask first.
 
-7.2 UX-61 A UI PR states: states covered, keyboard and screen-reader check, contrast, analytics events added or removed.
+7.2 UX-61 A UI PR states: states covered, keyboard and screen-reader check, where the focus lands after each screen change (UX-68), contrast, analytics events added or removed.
 
 7.3 UX-63 An exception to a rule needs an issue with reason, scope, owner and expiry. No exceptions for health contrast or consent.
+
+7.4 UX-69 Check visual alignment on the drawn pixels, not only on text or widget boxes: render the real component, measure what is painted and look at the image before you say it is aligned. A test on boxes can pass while the glyphs sit off-centre.
+
+7.5 UX-70 A proposal or PR with visual impact includes a reference image: the current design next to each alternative, with synthetic data only.
 
 ## 8. Language and localization
 
@@ -84,6 +90,6 @@ px-managed: true
 
 8.2 UX-65 Every user-visible string lives in the stack's translation files from the first commit, never in code; adding a language adds files, never code changes.
 
-8.3 UX-66 Numbers, currency, dates, times and plurals are formatted by the user's locale through the platform's formatting APIs, never by hand. `company-public.md` 2.6 sets the defaults for Chile.
+8.3 UX-66 Numbers, currency, dates, times and plurals are formatted by the user's locale through the platform's formatting APIs, never by hand. The UI receives dates in ISO 8601 (`coding-standards.md` 4.3) and shows them in the user's time zone, naming the zone when another one applies. `company-public.md` 2.6 sets the defaults for Chile.
 
 8.4 UX-67 Layouts allow text 40% longer than the source language without truncation or overlap, and never place text inside images. Check the longest supported language before merging a UI PR.

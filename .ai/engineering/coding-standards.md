@@ -42,6 +42,20 @@ px-managed: true
 
 4.2 Never put personal data, health data, tokens or request bodies in logs, error messages, crash reports, traces or analytics events.
 
+4.3 Dates and times are ISO 8601 everywhere a machine reads them: APIs, events, queues, logs, files, exports and database text columns. A person sees them in their own locale, formatted only in the UI (`ux-ui.md` UX-66).
+
+4.3.1 A moment that happened (created, paid, signed) is in UTC with its offset, in the RFC 3339 form: `2026-12-30T03:46:45Z`. In a database use the native type with time zone. Never a local time without an offset, or an epoch number in a contract.
+
+4.3.2 A date without a time (birth date, due date) is `YYYY-MM-DD` and stays a date type. Never turn it into midnight in UTC: in Chile that shows the day before.
+
+4.3.3 A future event at a local time (reminder, dose, appointment) keeps the local date and time plus the IANA zone (`America/Santiago`), and the UTC moment is calculated from them. Storing only UTC moves the event when the clock changes. Decide in the spec what happens when the person travels.
+
+4.3.4 A duration is ISO 8601 too (`PT8H`, `P7D`), or a number with the unit in its name (`timeoutMs`).
+
+4.3.5 Parse and format with the platform's date library, never by cutting strings. Validate at the boundary (4.1) and reject ambiguous dates such as `03-04-2026`.
+
+4.3.6 Tests fix the clock and the zone, and cover a clock change in Chile, a day boundary and a zone other than the server's.
+
 ## 5. Design tokens
 
 5.1 Colours, type, spacing and radii come from px-ds tokens, never hard-coded values. Stack files say how each platform consumes them.

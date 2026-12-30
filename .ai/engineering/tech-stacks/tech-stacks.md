@@ -33,7 +33,7 @@ px-managed: true
 | Web | Analytics | Google Analytics 4 | Complementary | Other trackers without review |
 | Mobile | Cross-platform app | Flutter / Dart | One-of | Other cross-platform frameworks |
 | Mobile | State management | BLoC (`flutter_bloc`) | One-of | Riverpod, Provider, GetX, MobX |
-| Mobile | Local database (L4/L5) | Drift + SQLCipher | Default | Unencrypted SQLite for user data |
+| Mobile | Local database (L3–L5) | Drift + SQLCipher | Default | Unencrypted SQLite for user data |
 | Mobile | Analytics | Firebase Analytics | Complementary | Other trackers without review |
 | Mobile | Crash reporting | Firebase Crashlytics | Complementary | Other crash reporters without review |
 | Mobile | Native iOS | Swift + Swift Package Manager | Reference architecture only | CocoaPods, Carthage |
@@ -68,6 +68,8 @@ px-managed: true
 7.3 A repo with no `stack-*` topics gets only this index. Repos without application code (infrastructure, context) need none.
 
 7.4 Shared stack files hold rules common to several stacks and have no topic of their own: the sync adds them when the repo declares one of those stacks. `ios-signing.md` comes with `stack-flutter` or `stack-swift-ios`; `jvm.md` comes with `stack-flutter` or `stack-kotlin-android`.
+
+7.5 Some stacks also bring skills: the sync copies them to `.agents/skills/` and `.claude/skills/` and lists them in `.ai/synced-skills.txt`. Never edit a listed skill in the repo, because the next sync replaces it, and never give the repo's own skill a listed name.
 
 ## 8. Adding a stack
 

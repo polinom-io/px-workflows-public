@@ -1,7 +1,7 @@
 ---
 px-visibility: public
 px-managed: true
-px-ai-context: 5.0.0
+px-ai-context: 5.3.0
 ---
 # Polinom.io — global defaults
 
@@ -21,7 +21,7 @@ px-ai-context: 5.0.0
 
 2.5 **Temporary privileges:** a step that needs a privilege the session lacks (token scope, cloud role, `sudo`) is a stop-and-ask: give the human one command that requests the narrowest privilege, runs the step and revokes it even if the step fails, `<request> && <step>; <revoke> || <revoke>` (context/engineering/ai-agents.md 6.7). The daily `gh` token has a permanent baseline: `gist`, `read:org`, `read:packages`, `read:project`, `repo`. Never ask to remove one of these. All sessions share the token: an extra scope you did not request belongs to another session, so don't use it and don't raise it with the human (ai-agents.md 6.8).
 
-2.6 **Public repos:** never copy internal context (accounts, people, infrastructure, risks, data rules) into a public repo, issue or PR. Files marked `visibility=internal` stay in private repos.
+2.6 **Public repos:** never copy internal context (accounts, people, infrastructure, risks, data rules) into a public repo, issue or PR. Files marked `px-visibility: internal` stay in private repos.
 
 2.7 **Commits:** Conventional Commits; the PR title becomes the squash commit (see context/engineering/development-workflow.md). Agents end every commit, PR body and GitHub comment they write with the lines `Agent: <harness>/<model>`, `Agent-Session: <link or id, or none>`, `Autonomy: <level>` and, in PRs, `Context: <version>` (the context release the session loaded; context/engineering/ai-agents.md section 10); drafts made in chat carry them too.
 

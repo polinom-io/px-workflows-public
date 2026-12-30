@@ -24,7 +24,7 @@ px-managed: true
 
 2.3 Profiling, large-scale processing or sensitive data needs an impact assessment before launch (art. 15 ter).
 
-2.4 Secrets never enter prompts, context files or repos.
+2.4 Secrets and cryptographic keys are not a data level: L1–L5 classify business and personal data only. They never enter prompts, context files, repos or logs. On a user's device they live only in the system key store (iOS Keychain, Android Keystore).
 
 2.5 Public repos never reference private repos: no links, issue numbers or `Refs owner/private-repo#N` in their code, commits, PRs or issues. To connect public work to a private tracker, link the other way: comment on the private issue with the public URLs.
 

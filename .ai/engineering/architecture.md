@@ -15,7 +15,7 @@ px-managed: true
 2.3 One use case per user-visible action. A use case orchestrates and sets the transaction boundary; it holds no UI or storage detail.
 2.4 Organise by feature, not by technical type. A feature exposes a small public surface; other features import only that.
 2.5 Add a layer, abstraction or pattern only when a second consumer needs it. A second architecture in the same app needs a PR to this file or to the stack file.
-2.6 When a structure, boundary or data flow changes, update the architecture section of the repo's `.ai/project-overview.md` in the same PR.
+2.6 When a structure, boundary or data flow changes, update `docs/architecture.md` in the same PR (while the repo doesn't have it, the architecture section of `.ai/project-overview.md`).
 
 ## 3. Repo roles
 
@@ -61,3 +61,25 @@ px-managed: true
 ## 9. Agent autonomy
 
 9.1–9.6 Moved to `ai-agents.md` 6.1–6.6.
+
+## 10. Architecture decision records (ADRs)
+
+10.1 Write an ADR when a decision defines the structure of a system (components, boundaries, contracts, platform, or where data and identity live) and is costly to reverse. Policies, processes, temporary exceptions and routine changes are not ADRs.
+
+10.2 Before proposing a change of that kind, read the ADRs in `docs/adr/` that apply. If your proposal conflicts with an accepted one, say so and stop; never work around it.
+
+10.3 One decision per file, `docs/adr/NNNN-kebab-case-title.md`, in English. `docs/adr/README.md` is the index and the only place that assigns numbers (four digits, never reused): add the row in the same PR as the ADR, after checking open PRs. Create both with the first ADR.
+
+10.4 Frontmatter: `number`, `title`, `status`, `date` (YYYY-MM-DD) and `decision-makers` (roles, never people). The H1 is `# ADR-NNNN: <title>`.
+
+10.5 Sections, in the MADR order: 1 Context and problem statement; 2 Decision drivers; 3 Considered options (at least two, all real); 4 Decision outcome, with 4.2 Consequences (each one `Good:` or `Bad:`, at least one `Bad:`) and 4.3 Confirmation (the test or policy that verifies it, or `Pending: <unit>` or `None yet`; never invent one); then, optional, Pros and cons of the options and More information.
+
+10.6 Statuses: `proposed`, `accepted`, `rejected`, `deprecated`, `superseded by ADR-NNNN`. Agents create ADRs as `proposed`; only a decision maker named in the ADR accepts it.
+
+10.7 Once an ADR is accepted in `docs/adr/`, never rewrite the decision; fix only typos and links. To change it, write a new ADR and mark the old one as superseded, with links both ways.
+
+10.8 It reads in about three minutes. ADRs say why and specs say what and how: link, don't copy. Mark unverified facts "to validate" and missing data as a TODO comment; never invent options, figures or sources.
+
+10.9 In a public repo, an ADR holds nothing internal and never names a private repo or document.
+
+10.10 AI-DLC repos: the framework keeps the ADRs of an intent in its `decisions.md`, which wins while the intent is open; never edit it to add pointers, because reviews cover its content. The index assigns its numbers too, so gaps in `decisions.md` are expected. When the intent closes, or before a second one starts, promote the ADRs that meet 10.1 to `docs/adr/` (never to `docs/decisions/`, whatever the framework suggests), each with a line `Formerly: <intent date>-ADR-NNN` (for example `Formerly: 261026-ADR-015`). From then on `docs/adr/` wins.
