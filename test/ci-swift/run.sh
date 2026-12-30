@@ -4,6 +4,7 @@
 # gate job does (depth 2). ci-swift-check.yml covers the same step through
 # workflow calls in test-mode, where the changed files are given.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)

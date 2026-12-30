@@ -2,6 +2,7 @@
 # Fails when the RULES block inline in pr-standard.yml differs from
 # schemas/pr-standard.json (ignoring "$schema"). Usage: parity.sh [workflow] [rules]
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 workflow=${1:-$repo_root/.github/workflows/pr-standard.yml}
 rules=${2:-$repo_root/schemas/pr-standard.json}

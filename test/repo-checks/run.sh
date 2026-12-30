@@ -8,6 +8,7 @@
 # repo-checks-test.yml covers what needs a runner: every enabled check runs
 # after another one fails.
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 workflows="$repo_root/.github/workflows"

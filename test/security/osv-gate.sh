@@ -8,6 +8,7 @@
 #
 # Usage: bash test/security/osv-gate.sh
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 fixtures="$repo_root/test/fixtures/osv-gate"

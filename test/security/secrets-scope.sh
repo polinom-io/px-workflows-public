@@ -8,6 +8,7 @@
 #
 # Usage: SCANNER=/path/to/betterleaks bash test/security/secrets-scope.sh
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 : "${SCANNER:?set SCANNER to the betterleaks binary}"

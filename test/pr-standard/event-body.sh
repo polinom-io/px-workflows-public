@@ -4,6 +4,7 @@
 # that the `check` step reads the body from the file.
 # Usage: event-body.sh [workflow file]
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 workflow="${1:-$repo_root/.github/workflows/pr-standard.yml}"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

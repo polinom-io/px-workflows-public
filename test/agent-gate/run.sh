@@ -3,6 +3,7 @@
 # synthetic events in test/fixtures/agent-gate/, with a fake `gh` that answers
 # the collaborator permission API from a fixed table (no network).
 set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 fixtures="$repo_root/test/fixtures/agent-gate"

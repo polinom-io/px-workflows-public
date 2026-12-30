@@ -3,6 +3,7 @@
 # that a deliberate mismatch is caught, then the tests of the identity and
 # session-links steps and of how the body reaches the scripts.
 set -u
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/require-bash.sh"
 here=$(cd "$(dirname "$0")" && pwd); repo_root=$(cd "$here/../.." && pwd)
 fail=0
 bash "$here/parity.sh" || fail=1
