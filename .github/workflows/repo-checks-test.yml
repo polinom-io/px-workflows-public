@@ -67,7 +67,7 @@ jobs:
       lockfiles: true
       ios-signing: true
       ios-signing-directory: ../../ios-signing/flutter-ok
-      lint-script: test -f doc.md && shellcheck --version && zsh --version
+      lint-script: test -f doc.md && shellcheck --version
 
   t-slim:
     permissions:
@@ -83,7 +83,7 @@ jobs:
       lockfiles: true
       ios-signing: true
       ios-signing-directory: ../../ios-signing/flutter-ok
-      lint-script: test -f doc.md && shellcheck --version && zsh --version
+      lint-script: test -f doc.md && shellcheck --version
 
   t-all-fail:
     permissions:
