@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/polinom-io/px-workflows-public/compare/v0.28.0...v0.28.1) (2026-12-31)
+
+
+### Performance Improvements
+
+* **repo-checks:** stop installing zsh for the lint script ([#131](https://github.com/polinom-io/px-workflows-public/issues/131)) ([38874fe](https://github.com/polinom-io/px-workflows-public/commit/38874fe44abdeb18dac95c914b24ed1bb574ff61))
+
 ## [0.28.0](https://github.com/polinom-io/px-workflows-public/compare/v0.27.0...v0.28.0) (2026-12-28)
 
 
