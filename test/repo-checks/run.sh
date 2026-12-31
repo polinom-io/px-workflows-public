@@ -4,7 +4,8 @@
 #      workflow, which has the full test suite, and so are the shared defaults;
 #   2. the `report` step (extracted by its id) turns the step outcomes into the
 #      job's result and outputs, for every combination that matters;
-#   3. the lint script is the last step, so caller code can't reach another check.
+#   3. the lint script is the last step, so caller code can't reach another check;
+#   4. the `lint-tools` step installs shellcheck only, and only when it is missing.
 # repo-checks-test.yml covers what needs a runner: every enabled check runs
 # after another one fails.
 set -euo pipefail
@@ -96,4 +97,31 @@ report "an enabled check that never ran fails" 1 "fail fail pass pass off" true 
 report "no check enabled fails"         1 "fail off off off off"     true  $off $off $off $off false
 report "only lint enabled"              0 "pass off off off off"     true  $off $off $off $off true
 report "enforce false only reports"     0 "fail pass fail pass off"  false $on  $bad $on  $off false
+extract "$workflows/repo-checks.yml" lint-tools run > "$work/lint-tools.sh"
+
+# Fake tools only on PATH: `sudo` records its arguments and "installs" shellcheck.
+mkdir "$work/bin"
+ln -s "$(command -v sed)" "$work/bin/sed"
+ln -s "$(command -v chmod)" "$work/bin/chmod"
+cat > "$work/shellcheck" <<EOF
+#!$BASH
+echo "version: 0.0.0"
+EOF
+cat > "$work/bin/sudo" <<EOF
+#!$BASH
+echo "\$*" >> "$work/sudo.log"
+if [ "\$2" = install ]; then echo "\$(<"$work/shellcheck")" > "$work/bin/shellcheck"; chmod +x "$work/bin/shellcheck"; fi
+EOF
+chmod +x "$work/shellcheck" "$work/bin/sudo"
+
+lint_tools() { # name, expected sudo calls
+  local code=0
+  : > "$work/sudo.log"
+  PATH="$work/bin" "$BASH" --noprofile --norc -eo pipefail "$work/lint-tools.sh" > "$work/log" 2>&1 || code=$?
+  if [ "$code" = 0 ] && [ "$(<"$work/sudo.log")" = "$2" ]; then echo "ok   lint-tools: $1"
+  else echo "::error::lint-tools: $1: exit $code"; cat "$work/log" "$work/sudo.log"; fail=1; fi
+}
+lint_tools "installs only shellcheck when missing" \
+  $'apt-get update -qq\napt-get install -y -qq --no-install-recommends shellcheck'
+lint_tools "installs nothing when shellcheck is there" ""
 exit "$fail"

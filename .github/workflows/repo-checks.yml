@@ -20,8 +20,8 @@
 # The lint script is caller code, so it runs last, after the report step: what it
 # writes to GITHUB_ENV, GITHUB_PATH or the checkout reaches no other check, and
 # the job's result is computed from the step outcomes, not by a later step. It
-# gets no token. shellcheck and zsh are installed from the image's apt sources
-# when missing. Raise `timeout-minutes` if the script needs more than the default.
+# gets no token. shellcheck is installed from the image's apt sources when
+# missing. Raise `timeout-minutes` if the script needs more than the default.
 #
 # pr-standard.yml stays apart on purpose: it reacts to title and body edits,
 # which must not rerun these checks.
@@ -84,7 +84,7 @@ on:
       lint-script:
         description: >-
           Command from the caller's repo, run with bash in working-directory after
-          every other check, with shellcheck and zsh available. Empty = off
+          every other check, with shellcheck available. Empty = off
         type: string
         default: ""
       working-directory:
@@ -972,16 +972,11 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && inputs.lint-script != '' }}
         continue-on-error: ${{ !inputs.enforce }}
         run: |
-          missing=()
-          for tool in shellcheck zsh; do
-            command -v "$tool" >/dev/null || missing+=("$tool")
-          done
-          if [ "${#missing[@]}" -gt 0 ]; then
+          if ! command -v shellcheck >/dev/null; then
             sudo apt-get update -qq
-            sudo apt-get install -y -qq --no-install-recommends "${missing[@]}"
+            sudo apt-get install -y -qq --no-install-recommends shellcheck
           fi
           shellcheck --version | sed -n 's/^version: /shellcheck: /p'
-          zsh --version
 
       - name: Run the lint script
         id: lint

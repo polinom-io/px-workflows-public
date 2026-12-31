@@ -261,7 +261,7 @@ jobs:
 4. The job runs on `ubuntu-24.04` by default. A caller can opt in with `runner: ubuntu-slim`, about a third of the rate: the image is not pinned (the log prints the tool versions) and its jobs end at 15 minutes, so keep the default for a `lint-script` that depends on the pinned image or runs long. A caller of gitignore-check alone keeps that workflow, which already runs on `ubuntu-slim`.
 5. `pr-standard.yml` stays apart: it also runs when the title or body is edited, which must not rerun these checks.
 6. `ios-signing: true` runs the same script as `ios-signing-check.yml` on `ios-signing-directory` (relative to `working-directory`). It never allows a committed team: a repo that needs `allow-committed-team` keeps calling that workflow.
-7. `lint-script` is a command from the caller's repo, run with bash (`-euo pipefail`) in `working-directory`. It runs last, after the results of the other checks are recorded, so it can't change them, and it gets no token. `shellcheck` and `zsh` are installed with apt when the runner lacks them, so their versions follow the runner image: pass the `runner` the script is written for, and raise `timeout-minutes` (default 3) if it needs longer.
+7. `lint-script` is a command from the caller's repo, run with bash (`-euo pipefail`) in `working-directory`. It runs last, after the results of the other checks are recorded, so it can't change them, and it gets no token. `shellcheck` is installed with apt when the runner lacks it, so its version follows the runner image: pass the `runner` the script is written for, and raise `timeout-minutes` (default 3) if it needs longer. `zsh` is no longer installed: a script that needs it installs it itself.
 
 ## iOS signing check
 
